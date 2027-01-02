@@ -5,6 +5,9 @@ mod commands;
 mod event_sender;
 pub use event_sender::History;
 mod state;
+mod volume;
+pub use volume::{RemoteVolume, VolumeStatus};
+pub(crate) use volume::PollAction as VolumePollAction;
 use super::*;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use futures_util::{SinkExt, StreamExt};
@@ -316,6 +319,7 @@ pub struct ConnectState {
     pub revision: u64,
     pub error_seq: u64,
     pub error: Option<String>,
+    pub volume: VolumeStatus,
 }
 
 fn remote_track(t: &ProvidedTrack) -> RemoteTrackView {
@@ -727,57 +731,27 @@ impl Client {
         path: &str,
         body: &Value,
     ) -> Result<Vec<u8>> {
-        let token = self.session.token().await.map_err(|_| "Sign in again")?;
-        let resp = self
-            .http
-            .request(method, format!("{BASE}/{path}"))
-            .bearer_auth(&token)
-            .header("X-Spotify-Connection-Id", &self.connection)
-            .header("Content-Type", "application/json")
-            .header("Accept", "application/json")
-            .json(body)
-            .send()
+        self.json_request_raw(method, path, body)
             .await
-            .map_err(|e| {
-                if e.is_timeout() {
-                    "Connect request timed out"
-                } else {
-                    "Connect unavailable"
-                }
-            })?;
-        let status = resp.status().as_u16();
-        if !(200..=299).contains(&status) {
-            let kind = if path.contains("/transfer/") {
-                "Transfer HTTP"
-            } else if path.contains("/volume/") {
-                "Volume HTTP"
-            } else {
-                "Command HTTP"
-            };
-            diagnostic(kind, status as u64);
-        }
-        match status {
-            200..=299 => resp
-                .bytes()
-                .await
-                .map(|b| b.to_vec())
-                .map_err(|_| "Incomplete response"),
-            400 => {
-                let text = resp.text().await.unwrap_or_default();
-                if text.contains("DEVICE_DOES_NOT_SUPPORT_COMMAND") {
-                    Err("Volume is controlled on the device")
-                } else {
-                    Err("Connect request failed")
-                }
-            }
-            401 => {
-                let _ = self.session.refresh_after_unauthorized(&token).await;
-                Err("Refreshing session")
-            }
-            403 => Err("Connect access denied"),
-            429 => Err("Rate limited"),
-            _ => Err("Connect request failed"),
-        }
+            .map_err(|e| match e {
+                JsonError::RateLimited(_) => "Rate limited",
+                JsonError::Other(msg) => msg,
+            })
+    }
+
+    async fn json_request_raw(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: &Value,
+    ) -> std::result::Result<Vec<u8>, JsonError> {
+        let token = self
+            .session
+            .token()
+            .await
+            .map_err(|_| JsonError::Other("Sign in again"))?;
+        let url = format!("{BASE}/{path}");
+        send_json_http(&self.http, method, &url, &token, &self.connection, body, Some(&self.session)).await
     }
 
     async fn send_command(&self, target: &str, cmd: &Value) -> Result<()> {
@@ -887,18 +861,102 @@ impl Client {
         self.web_transfer(to, paused).await
     }
 
-    async fn set_volume(&self, target: &str, raw: u32) -> Result<()> {
+    async fn set_volume(&self, target: &str, raw: u32) -> volume::VolumeOutcome {
         let body = json!({
             "volume": raw.min(65535),
             "connection_type": "CONNECT",
         });
-        self.json_request(
-            reqwest::Method::PUT,
-            &format!("connect/volume/from/{}/to/{}", self.id, target),
-            &body,
-        )
+        match self
+            .json_request_raw(
+                reqwest::Method::PUT,
+                &format!("connect/volume/from/{}/to/{}", self.id, target),
+                &body,
+            )
+            .await
+        {
+            Ok(_) => volume::VolumeOutcome::Ok,
+            Err(JsonError::RateLimited(delay)) => volume::VolumeOutcome::RateLimited(delay),
+            Err(JsonError::Other("Volume is controlled on the device")) => {
+                volume::VolumeOutcome::Unsupported
+            }
+            Err(JsonError::Other(err)) => volume::VolumeOutcome::Error(err),
+        }
+    }
+}
+
+enum JsonError {
+    RateLimited(Duration),
+    Other(&'static str),
+}
+
+async fn send_json_http(
+    http: &reqwest::Client,
+    method: reqwest::Method,
+    url: &str,
+    token: &str,
+    connection: &str,
+    body: &Value,
+    session: Option<&AuthSession>,
+) -> std::result::Result<Vec<u8>, JsonError> {
+    let resp = http
+        .request(method, url)
+        .bearer_auth(token)
+        .header("X-Spotify-Connection-Id", connection)
+        .header("Content-Type", "application/json")
+        .header("Accept", "application/json")
+        .json(body)
+        .send()
         .await
-        .map(|_| ())
+        .map_err(|e| {
+            if e.is_timeout() {
+                JsonError::Other("Connect request timed out")
+            } else {
+                JsonError::Other("Connect unavailable")
+            }
+        })?;
+    let status = resp.status().as_u16();
+    if !(200..=299).contains(&status) {
+        let kind = if url.contains("/transfer/") {
+            "Transfer HTTP"
+        } else if url.contains("/volume/") {
+            "Volume HTTP"
+        } else {
+            "Command HTTP"
+        };
+        diagnostic(kind, status as u64);
+    }
+    match status {
+        200..=299 => resp
+            .bytes()
+            .await
+            .map(|b| b.to_vec())
+            .map_err(|_| JsonError::Other("Incomplete response")),
+        400 => {
+            let text = resp.text().await.unwrap_or_default();
+            if text.contains("DEVICE_DOES_NOT_SUPPORT_COMMAND") {
+                Err(JsonError::Other("Volume is controlled on the device"))
+            } else {
+                Err(JsonError::Other("Connect request failed"))
+            }
+        }
+        401 => {
+            if let Some(session) = session {
+                let _ = session.refresh_after_unauthorized(token).await;
+            }
+            Err(JsonError::Other("Refreshing session"))
+        }
+        403 => Err(JsonError::Other("Connect access denied")),
+        429 => {
+            let retry_after = resp
+                .headers()
+                .get(reqwest::header::RETRY_AFTER)
+                .and_then(|v| v.to_str().ok());
+            Err(JsonError::RateLimited(volume::parse_retry_after(
+                retry_after,
+                std::time::SystemTime::now(),
+            )))
+        }
+        _ => Err(JsonError::Other("Connect request failed")),
     }
 }
 
@@ -939,6 +997,7 @@ enum Request {
         target: String,
         raw: u32,
     },
+    CancelVolume,
 }
 
 pub struct Receiver {
@@ -1089,6 +1148,7 @@ fn optimistic_volume(tx: &watch::Sender<ConnectState>, target: &str, raw: u32) {
         let changed = s
             .cluster
             .as_mut()
+            .filter(|c| c.active_device_id == target)
             .and_then(|c| c.devices.iter_mut().find(|d| d.id == target))
             .map(|device| {
                 device.volume_raw = raw.min(65535);
@@ -1341,21 +1401,24 @@ impl Receiver {
         if to.is_empty() || from == to {
             return;
         }
+        let _ = self.commands.send(Request::CancelVolume);
         let _ = self.commands.send(Request::Transfer {
             from: from.into(),
             to: to.into(),
             paused,
         });
     }
-    pub fn set_volume(&self, target: &str, volume: f32) {
+    pub(crate) fn set_volume_raw(&self, target: &str, raw: u32) {
         if target.is_empty() {
             return;
         }
-        let raw = (volume.clamp(0., 1.) * 65535.).round() as u32;
         let _ = self.commands.send(Request::Volume {
             target: target.into(),
-            raw,
+            raw: raw.min(65535),
         });
+    }
+    pub fn cancel_volume(&self) {
+        let _ = self.commands.send(Request::CancelVolume);
     }
 }
 
@@ -1418,15 +1481,24 @@ impl Link {
         );
         jobs.jam_refresh(Some(id.clone()), Some(conn_id));
         let (wire_tx, mut wire_rx) = tokio::sync::mpsc::unbounded_channel::<Request>();
+        let (vol_tx, vol_rx) = tokio::sync::mpsc::unbounded_channel::<volume::VolumeCmd>();
         let worker = self.client.clone();
         let worker_view = view.clone();
         let worker_web = web_cache.clone();
+        let worker_vol = vol_tx.clone();
         tokio::spawn(async move {
             refresh_web_devices_if_due(&worker, &worker_view, &worker_web, true).await;
             while let Some(req) = wire_rx.recv().await {
-                handle_request(req, &worker, &worker_view, &worker_web).await;
+                handle_request(req, &worker, &worker_view, &worker_web, &worker_vol).await;
             }
         });
+        let vol_client = self.client.clone();
+        let vol_view = view.clone();
+        tokio::spawn(volume::run_volume_worker(vol_rx, vol_view, move |target, raw| {
+            let client = vol_client.clone();
+            async move { client.set_volume(&target, raw).await }
+        }));
+        notify_volume_cluster(view, &vol_tx, &id);
         let mut tick = tokio::time::interval(Duration::from_millis(250));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut heartbeat = tokio::time::interval(Duration::from_secs(15));
@@ -1446,7 +1518,21 @@ impl Link {
                     continue;
                 }
                 Some(req) = commands_rx.recv() => {
-                    let _ = wire_tx.send(req);
+                    match req {
+                        Request::Volume { target, raw } => {
+                            let _ = vol_tx.send(volume::VolumeCmd::Set { target, raw });
+                        }
+                        Request::CancelVolume => {
+                            let _ = vol_tx.send(volume::VolumeCmd::Cancel);
+                        }
+                        Request::Transfer { .. } => {
+                            let _ = vol_tx.send(volume::VolumeCmd::Cancel);
+                            let _ = wire_tx.send(req);
+                        }
+                        other => {
+                            let _ = wire_tx.send(other);
+                        }
+                    }
                     continue;
                 }
                 Ok(()) = private_rx.changed() => {
@@ -1465,6 +1551,7 @@ impl Link {
                             let cluster = self.put(&state.request).await?;
                             let web = cached_web_devices(&web_cache);
                             remote_active = publish_cluster(view, &cluster, &id, None, &web);
+                            notify_volume_cluster(view, &vol_tx, &id);
                             if state.observe(&cluster) {
                                 diagnostic("Handoff after state update", 0);
                                 player.send(PlayerCommand::SetPaused(true));
@@ -1497,6 +1584,7 @@ impl Link {
                             };
                             let web = cached_web_devices(&web_cache);
                             remote_active = publish_cluster(view, &cluster, &id, None, &web);
+                            notify_volume_cluster(view, &vol_tx, &id);
                             if state.observe(&cluster) {
                                 diagnostic("Handoff on pause", 0);
                                 player.send(PlayerCommand::SetPaused(true));
@@ -1518,6 +1606,7 @@ impl Link {
                                     refresh_backoff = None;
                                     let web = cached_web_devices(&web_cache);
                                     remote_active = publish_cluster(view, &cluster, &id, None, &web);
+                                    notify_volume_cluster(view, &vol_tx, &id);
                                     if state.observe(&cluster) {
                                         diagnostic("Handoff on refresh", 0);
                                         player.send(PlayerCommand::SetPaused(true));
@@ -1573,6 +1662,7 @@ impl Link {
                         if let Ok(update) = ClusterUpdate::parse_from_bytes(&bytes) {
                             let web = cached_web_devices(&web_cache);
                             remote_active = publish_cluster(view, &update.cluster, &id, None, &web);
+                            notify_volume_cluster(view, &vol_tx, &id);
                             if state.observe(&update.cluster) {
                                 diagnostic("Handoff to another device", 0);
                                 player.send(PlayerCommand::SetPaused(true));
@@ -1634,11 +1724,33 @@ impl Link {
     }
 }
 
+fn notify_volume_cluster(
+    view: &watch::Sender<ConnectState>,
+    vol_tx: &tokio::sync::mpsc::UnboundedSender<volume::VolumeCmd>,
+    local_id: &str,
+) {
+    let (active, volume_raw) = {
+        let state = view.borrow();
+        let Some(cluster) = state.cluster.as_ref().filter(|c| c.active_is_remote(local_id)) else {
+            let _ = vol_tx.send(volume::VolumeCmd::ClusterSync {
+                active: None,
+                volume_raw: None,
+            });
+            return;
+        };
+        let active_id = cluster.active_device_id.clone();
+        let raw = cluster.device(&active_id).map(|d| d.volume_raw);
+        (Some(active_id), raw)
+    };
+    let _ = vol_tx.send(volume::VolumeCmd::ClusterSync { active, volume_raw });
+}
+
 async fn handle_request(
     req: Request,
     client: &Client,
     view: &watch::Sender<ConnectState>,
     web_cache: &WebDevicesCache,
+    vol_tx: &tokio::sync::mpsc::UnboundedSender<volume::VolumeCmd>,
 ) {
     match req {
         Request::Refresh => {
@@ -1646,6 +1758,7 @@ async fn handle_request(
                 Ok(cluster) => {
                     let web = cached_web_devices(web_cache);
                     publish_cluster(view, &cluster, &client.id, None, &web);
+                    notify_volume_cluster(view, vol_tx, &client.id);
                 }
                 Err(e) => set_error(view, e),
             }
@@ -1682,15 +1795,17 @@ async fn handle_request(
                 if let Ok(cluster) = client.cluster().await {
                     let web = cached_web_devices(web_cache);
                     publish_cluster(view, &cluster, &client.id, None, &web);
+                    notify_volume_cluster(view, vol_tx, &client.id);
                 }
             }
             Err(e) => set_error(view, e),
         },
-        Request::Volume { target, raw } => match client.set_volume(&target, raw).await {
-            Ok(()) => optimistic_volume(view, &target, raw),
-            Err("Volume is controlled on the device") => {}
-            Err(e) => set_error(view, e),
-        },
+        Request::Volume { target, raw } => {
+            let _ = vol_tx.send(volume::VolumeCmd::Set { target, raw });
+        }
+        Request::CancelVolume => {
+            let _ = vol_tx.send(volume::VolumeCmd::Cancel);
+        }
     }
 }
 
@@ -2165,5 +2280,38 @@ mod tests {
         p.is_buffering = true;
         assert!(!p.is_active_playing());
         assert_eq!(p.position_at(1_015_000), 30_000);
+    }
+
+    #[tokio::test]
+    async fn send_json_http_parses_429_retry_after_header() {
+        let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/connect/volume/from/pc/to/speaker", server.local_addr().unwrap());
+        let srv = tokio::spawn(async move {
+            let (mut stream, _) = server.accept().await.unwrap();
+            let _ = stream.read(&mut [0; 4096]).await.unwrap();
+            stream
+                .write_all(
+                    b"HTTP/1.1 429 Too Many Requests\r\nRetry-After: 2\r\nContent-Length: 0\r\n\r\n",
+                )
+                .await
+                .unwrap();
+        });
+        let http = ProxySettings { mode: ProxyMode::Off, ..Default::default() }
+            .client_builder()
+            .build()
+            .unwrap();
+        let err = send_json_http(
+            &http,
+            reqwest::Method::PUT,
+            &url,
+            "tok",
+            "conn",
+            &json!({"volume": 22937, "connection_type": "CONNECT"}),
+            None,
+        )
+        .await
+        .err();
+        assert!(matches!(err, Some(JsonError::RateLimited(d)) if d == Duration::from_secs(2)));
+        srv.await.unwrap();
     }
 }

@@ -439,7 +439,17 @@ impl Desk {
         if self.remote_volume_locked() {
             return;
         }
-        let volume = self.extra.toggle_mute(self.audio.volume);
+        let current = self
+            .remote_target()
+            .and_then(|id| {
+                self.v
+                    .connect_volume
+                    .as_ref()
+                    .filter(|rv| rv.target == id)
+                    .map(|rv| rv.value)
+            })
+            .unwrap_or(self.audio.volume);
+        let volume = self.extra.toggle_mute(current);
         self.set_volume_active(volume);
     }
     pub fn ab_available(&self) -> bool {
@@ -471,22 +481,45 @@ impl Desk {
         }
     }
 
-    pub(crate) fn change_volume(&mut self, remote: Option<String>, v: f32, now: f64) {
+    pub(crate) fn change_volume(
+        &mut self,
+        remote: Option<String>,
+        v: f32,
+        now: f64,
+        dragging: bool,
+    ) {
         if self.remote_volume_locked() {
             return;
         }
         if let Some(target) = remote {
-            if let Some(rv) = self.v.connect_volume.as_mut() {
-                rv.target = target;
-                rv.value = v;
-                rv.changed_at = now;
-            } else {
-                self.v.connect_volume = Some(RemoteVolume {
-                    target, value: v, changed_at: now, sent_at: f64::NEG_INFINITY,
-                });
+            let device_raw = self
+                .v
+                .connect
+                .cluster
+                .as_ref()
+                .and_then(|c| c.device(&target))
+                .map(|d| d.volume_raw);
+            if RemoteVolume::update(
+                &mut self.v.connect_volume,
+                target,
+                v,
+                now,
+                dragging,
+                device_raw,
+                &self.v.connect.volume,
+            ) {
+                self.connect.cancel_volume();
             }
         } else {
             self.player.set_volume(v)
+        }
+    }
+    pub(crate) fn release_volume(&mut self, remote: Option<String>, v: f32, now: f64) {
+        if self.remote_volume_locked() {
+            return;
+        }
+        if let Some(target) = remote {
+            RemoteVolume::release(&mut self.v.connect_volume, &target, v, now);
         }
     }
     pub fn player_wheel(&mut self, ui: &mut Ui, a: Rect) {
@@ -497,7 +530,7 @@ impl Desk {
         let current = self.v.connect_volume.as_ref().filter(|v| Some(&v.target) == target.as_ref())
             .map_or(self.audio.volume, |v| v.value);
         let volume = (current + wheel.y / 56. * 0.05).clamp(0., 1.);
-        self.change_volume(target, volume, ui.ctx.time);
+        self.change_volume(target, volume, ui.ctx.time, false);
     }
     pub fn volume(&mut self, ui: &mut Ui, a: Rect) {
         let remote = self.remote_target().map(str::to_owned);
@@ -530,7 +563,7 @@ impl Desk {
         }
         let label_width = 36.;
         let b = sub(a, 36., 1., (a.width() - 36. - label_width).max(24.), 32.);
-        let changed = ui
+        let (changed, held, released) = ui
             .in_rect("volume", b, |ui| {
                 let r = ui.add_enabled(!locked, |ui| {
                     ui.add(
@@ -543,6 +576,8 @@ impl Desk {
                 });
                 ui.ctx.access_label(r.id, tr("Volume"));
                 let mut changed = r.changed();
+                let mut held = r.held;
+                let released = r.released;
                 if !locked && !ui.ctx.input.modifiers.command {
                     let wheel = ui.scroll_wheel(ui.make_id("volume-wheel"), b, false, true);
                     if wheel.y != 0.0 {
@@ -550,13 +585,16 @@ impl Desk {
                         if next != v {
                             v = next;
                             changed = true;
+                            held = false;
                         }
                     }
                 }
-                changed
+                (changed, held, released)
             });
         if changed {
-            self.change_volume(remote, v, ui.ctx.time);
+            self.change_volume(remote, v, ui.ctx.time, held);
+        } else if released {
+            self.release_volume(remote, v, ui.ctx.time);
         }
         let label = sub(a, a.width() - label_width, 1., label_width, 32.);
         center(ui, label, &display::volume_label(v), 12., Weight::Medium, text_color());

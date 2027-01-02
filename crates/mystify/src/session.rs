@@ -1518,15 +1518,27 @@ fn evict_page_map(
     pub fn set_volume_active(&mut self, volume: f32) {
         if self.upnp_set_volume(volume) { return; }
         if let Some(id) = self.remote_target().map(str::to_owned) {
-            let locked = self
+            let device = self
                 .v
                 .connect
                 .cluster
                 .as_ref()
-                .and_then(|c| c.active())
-                .is_some_and(|d| d.id == id && d.disable_volume);
-            if !locked {
-                self.connect.set_volume(&id, volume);
+                .and_then(|c| c.device(&id));
+            let locked = device.is_some_and(|d| d.disable_volume);
+            if locked {
+                self.v.connect_volume = None;
+                self.connect.cancel_volume();
+            } else {
+                let device_raw = device.map(|d| d.volume_raw);
+                if let Some(raw) = RemoteVolume::apply_direct(
+                    &mut self.v.connect_volume,
+                    id.clone(),
+                    volume,
+                    device_raw,
+                    &self.v.connect.volume,
+                ) {
+                    self.connect.set_volume_raw(&id, raw);
+                }
             }
         } else {
             self.player.set_volume(volume);
@@ -1607,6 +1619,8 @@ fn evict_page_map(
         };
         self.v.casting.cancel();
         self.v.remote_ab.clear();
+        self.v.connect_volume = None;
+        self.connect.cancel_volume();
         self.v.connect_pending = Some((to.into(), ctx.time));
         self.connect.transfer(&from, to, paused);
         ctx.request_repaint();
@@ -1734,27 +1748,37 @@ fn evict_page_map(
                 }
             }
         }
-        let mut send_volume = None;
-        if let Some(rv) = self.v.connect_volume.as_mut() {
-            if ctx.time - rv.changed_at > 1.2 {
-                self.v.connect_volume = None;
-            } else if ctx.time - rv.sent_at >= 0.06 {
-                rv.sent_at = ctx.time;
-                send_volume = Some((rv.target.clone(), rv.value));
+        let active_remote = if self.v.connect_pending.is_none() {
+            self.active_remote_id(&self.local)
+        } else {
+            None
+        };
+        let target_locked = self
+            .v
+            .connect_volume
+            .as_ref()
+            .and_then(|rv| {
+                self.v
+                    .connect
+                    .cluster
+                    .as_ref()
+                    .and_then(|c| c.device(&rv.target))
+            })
+            .is_some_and(|d| d.disable_volume);
+        match RemoteVolume::poll(
+            &mut self.v.connect_volume,
+            ctx.time,
+            active_remote.as_deref(),
+            target_locked,
+            &self.v.connect.volume,
+        ) {
+            connect::VolumePollAction::None => {}
+            connect::VolumePollAction::Cancel => self.connect.cancel_volume(),
+            connect::VolumePollAction::Send { target, raw } => {
+                self.connect.set_volume_raw(&target, raw);
             }
-        }
-        if let Some((target, value)) = send_volume {
-            let locked = self
-                .v
-                .connect
-                .cluster
-                .as_ref()
-                .and_then(|c| c.device(&target))
-                .is_some_and(|d| d.disable_volume);
-            if !locked {
-                self.connect.set_volume(&target, value);
-            } else {
-                self.v.connect_volume = None;
+            connect::VolumePollAction::Wait(delay) => {
+                ctx.request_repaint_after(delay);
             }
         }
         self.sync_casting(ctx);
@@ -2335,7 +2359,12 @@ fn evict_page_map(
                 action: mystify_player::AbRepeatAction::Clear,
             });
         }
-        self.v.connect_remote = remote_id.unwrap_or_default();
+        let next_remote = remote_id.unwrap_or_default();
+        if next_remote != self.v.connect_remote {
+            self.v.connect_volume = None;
+            self.connect.cancel_volume();
+        }
+        self.v.connect_remote = next_remote;
         // Poll at most one guarded remote seek; never dispatch during transfer.
         let ab_device = if self.v.connect_pending.is_none() && !self.v.connect_remote.is_empty() {
             Some(self.v.connect_remote.as_str())

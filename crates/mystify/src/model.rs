@@ -2326,13 +2326,7 @@ impl Place {
         self.laid_out(self.list, width)
     }
 }
-#[derive(Clone)]
-pub struct RemoteVolume {
-    pub target: String,
-    pub value: f32,
-    pub changed_at: f64,
-    pub sent_at: f64,
-}
+pub use crate::connect::RemoteVolume;
 pub enum SleepTimer {
     Minutes {
         until: std::time::Instant,

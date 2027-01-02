@@ -357,7 +357,7 @@ pub struct Snapshot {
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MiniAction {
-    Restore, Lyrics, LyricsBar, LoadLyrics, Toggle, Previous, Next, Mute, Volume(f32), Seek(u64),
+    Restore, Lyrics, LyricsBar, LoadLyrics, Toggle, Previous, Next, Mute, Volume(f32), VolumeDrag(f32), VolumeRelease(f32), Seek(u64),
     Ab(mystify_player::AbRepeatAction),
 }
 
@@ -1074,7 +1074,17 @@ pub fn draw(
                 Slider::new(&mut volume,0.0..=1.0).scale(0.46).width(slider.width())
                     .tint(text_color()).track_color(Color::white(0.13))));
             ui.ctx.access_label_since(from,tr("Volume"));
-            if snapshot.can_volume && r.changed() { action=Some(MiniAction::Volume(volume)); }
+            if snapshot.can_volume && r.held && r.changed() {
+                action = Some(MiniAction::VolumeDrag(volume));
+            } else if snapshot.can_volume && r.released {
+                action = Some(if r.changed() {
+                    MiniAction::Volume(volume)
+                } else {
+                    MiniAction::VolumeRelease(volume)
+                });
+            } else if snapshot.can_volume && r.changed() {
+                action = Some(MiniAction::Volume(volume));
+            }
         });
         if snapshot.can_volume {
             let wheel=ui.scroll_wheel(ui.make_id("mini-speaker-wheel"),l.mute,false,true);
@@ -1244,7 +1254,11 @@ impl Desk {
             MiniAction::Seek(ms) if caps.seek=>self.seek_active(ms.min(self.audio.duration_ms)),
             MiniAction::Mute if caps.volume=>self.mute(),
             MiniAction::Volume(v) if caps.volume&&v.is_finite()=>
-                self.change_volume(self.remote_target().map(str::to_owned),v.clamp(0.,1.),now),
+                self.change_volume(self.remote_target().map(str::to_owned),v.clamp(0.,1.),now,false),
+            MiniAction::VolumeDrag(v) if caps.volume&&v.is_finite()=>
+                self.change_volume(self.remote_target().map(str::to_owned),v.clamp(0.,1.),now,true),
+            MiniAction::VolumeRelease(v) if caps.volume&&v.is_finite()=>
+                self.release_volume(self.remote_target().map(str::to_owned),v.clamp(0.,1.),now),
             MiniAction::Ab(action) if self.ab_available()=>self.ab_action(action),
             _=>{},
         }
@@ -1464,7 +1478,9 @@ mod tests {
                     self.actions.push(a);
                     match a {
                         MiniAction::Toggle=>self.snapshot.playing=!self.snapshot.playing,
-                        MiniAction::Volume(v)=>self.snapshot.volume=v,
+                        MiniAction::Volume(v) | MiniAction::VolumeDrag(v) | MiniAction::VolumeRelease(v) => {
+                self.snapshot.volume = v
+            }
                         MiniAction::Mute=>self.snapshot.volume=0.,
                         MiniAction::Seek(ms)=>self.snapshot.position_ms=self.snapshot.ab.seek_target(ms),
                         MiniAction::Ab(action)=>{self.snapshot.ab.apply(action,self.snapshot.position_ms,self.snapshot.duration_ms);},
