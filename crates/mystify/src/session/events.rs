@@ -17,8 +17,11 @@ impl Desk {
             Event::DjAccess(Some(allowed)) => self.set_dj_access(allowed),
             Event::DjAccess(None) => (),
             Event::Saved(u, rev, value) => {
-                if rev == self.v.revision {
-                    self.v.membership.insert(u, value);
+                if rev == self.v.revision && self.v.membership.finish(&u, rev, value, Instant::now()) {
+                    let root = Route::library();
+                    if !self.v.offline && self.pages.contains_key(&root) && !self.loading.contains_key(&root) {
+                        self.reload(root);
+                    }
                 }
             }
             Event::SearchMore(r, group, offset, result) => self.search_more_loaded(ctx, r, group, offset, result),
@@ -77,7 +80,11 @@ impl Desk {
                     ctx.request_repaint();
                 }
             }
-            Event::Changed(result) => self.finish_change(ctx, result),
+            Event::Changed(result) => {
+                self.finish_change(ctx, result);
+                // The user may have visited another page while the edit was pending.
+                self.refresh_current_membership();
+            }
             Event::Picked(Some(path)) => self.add_folder(path),
             Event::Picked(None) => (),
             Event::Scanned(ok) => self.scanned(ctx, ok),
@@ -491,7 +498,6 @@ impl Desk {
 
     fn page_ready(&mut self, ctx: &mut Context, r: Route, page: Arc<Page>) {
         match page.as_ref() {
-            Page::Artist(_) | Page::Album(_) | Page::Show(..) | Page::Episode(_) => self.check_saved(r.uri()),
             Page::Library(l) => {
                 // Whose playlists they are is known only with the user.
                 if r == Route::library() && !self.v.offline && !self.jobs.user.is_empty() && !self.v.lists_asked {
@@ -510,9 +516,6 @@ impl Desk {
                 self.v.weekly.refreshed(&l.uri);
                 if is_refreshable_playlist(&r) {
                     self.v.playlist_refreshed.insert(r.clone(), Instant::now());
-                }
-                if l.owner != "You" && l.uri != LIKED {
-                    self.check_saved(&l.uri)
                 }
                 if r.uri() == LIKED {
                     self.remember_likes(l)
@@ -559,7 +562,11 @@ impl Desk {
                 }
             }
         }
+        let visible = self.route == r;
         self.show_page(ctx, r, page);
+        if visible {
+            self.refresh_current_membership();
+        }
     }
 
     fn page_failed(&mut self, ctx: &mut Context, r: Route, error: &'static str, foreseen: bool, stale: bool) {

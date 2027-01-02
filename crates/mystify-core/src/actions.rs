@@ -81,6 +81,20 @@ pub async fn load_profile(api: &ApiClient) -> Result<UserProfile, SpotifyError> 
 // ---------------------------------------------------------------------------
 // Library items (tracks, albums, artists, shows, episodes, ...)
 
+async fn library_lookup(api: &ApiClient, uris: &[impl serde::Serialize]) -> Result<Value, SpotifyError> {
+    web(api, "areEntitiesInLibrary", json!({ "uris": uris })).await
+}
+
+fn saved_at(response: &Value, index: usize) -> Option<bool> {
+    response.pointer("/data/lookup")?.get(index)?.pointer("/data/saved")?.as_bool()
+}
+
+/// A missing lookup must not overwrite the last known state with an explicit "not saved".
+pub async fn is_in_library(api: &ApiClient, uri: &str) -> Result<Option<bool>, SpotifyError> {
+    let v = library_lookup(api, &[uri]).await?;
+    Ok(saved_at(&v, 0))
+}
+
 /// Checks `areEntitiesInLibrary` for every URI. Returns `(uri, saved)` in the
 /// same order as the input.
 pub async fn are_in_library(
@@ -90,19 +104,10 @@ pub async fn are_in_library(
     if uris.is_empty() {
         return Ok(Vec::new());
     }
-    let v = web(api, "areEntitiesInLibrary", json!({ "uris": uris })).await?;
-    let lookups = v
-        .pointer("/data/lookup")
-        .and_then(|x| x.as_array())
-        .cloned()
-        .unwrap_or_default();
+    let v = library_lookup(api, uris).await?;
     let mut out = Vec::with_capacity(uris.len());
     for (i, uri) in uris.iter().enumerate() {
-        let saved = lookups
-            .get(i)
-            .and_then(|l| l.pointer("/data/saved"))
-            .and_then(|s| s.as_bool())
-            .unwrap_or(false);
+        let saved = saved_at(&v, i).unwrap_or(false);
         out.push((uri.clone(), saved));
     }
     Ok(out)
@@ -893,6 +898,19 @@ pub async fn set_playlist_public(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn membership_distinguishes_false_from_an_incomplete_response() {
+        let response = json!({"data":{"lookup":[
+            {"data":{"saved":false}}, {"data":{"saved":true}}, null, {"data":{"saved":"false"}}
+        ]}});
+        assert_eq!(saved_at(&response, 0), Some(false));
+        assert_eq!(saved_at(&response, 1), Some(true));
+        for index in 2..=4 {
+            assert_eq!(saved_at(&response, index), None);
+        }
+        assert_eq!(saved_at(&json!({}), 0), None);
+    }
 
     #[test]
     fn list_changes_json_shape() {

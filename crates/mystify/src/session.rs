@@ -24,6 +24,8 @@ pub fn format_import_quota(q: &mystify_core::cloud_import::ImportQuota) -> Strin
 
 mod covers;
 mod events;
+mod membership;
+pub(crate) use membership::Membership;
 
 fn extras_path() -> PathBuf {
     user_data::data_dir().join("interface.json")
@@ -621,6 +623,8 @@ impl Desk {
             lab: Default::default(),
         };
         d.v.connect = d.connect.snapshot();
+        // PreloadedDesk already requested the library before the first frame.
+        d.v.library_requested = Some(Instant::now());
         d.v.restore = p.restore;
         d.v.net_ctl = p.net_ctl;
         d.restore_interface();
@@ -881,6 +885,9 @@ impl Desk {
         if is_refreshable_playlist(&r) {
             self.v.playlist_refreshed.insert(r.clone(), Instant::now());
         }
+        if r == Route::library() {
+            self.v.library_requested = Some(Instant::now());
+        }
         self.serial += 1;
         self.errors.remove(&r);
         self.loading.insert(r.clone(), self.serial);
@@ -1069,6 +1076,10 @@ fn evict_page_map(
         self.ensure(&r);
         self.touch_page(&r);
         self.route = r;
+        self.refresh_current_membership();
+        if self.route == Route::library() {
+            self.refresh_library_if_stale();
+        }
         if self.route == Route::Listening {
             self.v.listening.ensure_loaded();
         }
@@ -1843,20 +1854,41 @@ fn evict_page_map(
             }
         }
     }
-    pub fn check_saved(&mut self, u: &str) {
-        if self.v.membership.contains_key(u) || self.pending.is_some() {
+    // The root can span many requests. Refresh it on return, never on a frame timer.
+    fn refresh_library_if_stale(&mut self) {
+        let root = Route::library();
+        if !self.v.offline
+            && self.pending.is_none()
+            && self.pages.contains_key(&root)
+            && !self.loading.contains_key(&root)
+            && self.v.library_requested.is_none_or(|at| at.elapsed() >= Duration::from_secs(60))
+        {
+            self.reload(root);
+        }
+    }
+
+    fn refresh_current_membership(&mut self) {
+        if self.v.offline || self.pending.is_some() {
             return;
         }
-        self.v.membership.insert(u.into(), self.saved(u));
-        let j = self.jobs.clone();
+        let uri = match self.pages.get(&self.route).map(AsRef::as_ref) {
+            Some(Page::Artist(_) | Page::Album(_) | Page::Show(..) | Page::Episode(_)) => self.route.uri(),
+            Some(Page::List(l)) if l.owner != "You" && l.uri != LIKED => &l.uri,
+            _ => return,
+        };
         let rev = self.v.revision;
-        let u = u.to_string();
+        if !self.v.membership.begin(uri, rev, Instant::now()) {
+            return;
+        }
+        let j = self.jobs.clone();
+        let uri = uri.to_owned();
         tokio::spawn(async move {
-            if let Ok(data) = actions::are_in_library(&j.api, std::slice::from_ref(&u)).await {
-                if let Some((_, saved)) = data.first() {
-                    j.send(Event::Saved(u, rev, *saved))
-                }
-            }
+            let lookup = actions::is_in_library(&j.api, &uri);
+            let saved = match tokio::time::timeout(Duration::from_secs(15), lookup).await {
+                Ok(Ok(value)) => value,
+                _ => None,
+            };
+            j.send(Event::Saved(uri, rev, saved));
         });
     }
     pub fn scan(&mut self) {
@@ -2340,6 +2372,8 @@ fn evict_page_map(
         self.sleep_poll(Some(ctx));
         let focused = ctx.input.focused;
         if focused && !self.v.was_focused && ctx.time > 2.0 {
+            self.refresh_current_membership();
+            self.refresh_library_if_stale();
             let current = self.route.clone();
             self.refresh_playlist_if_stale(&current);
             let liked = Route::item(LIKED);

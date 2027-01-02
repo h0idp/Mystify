@@ -34,7 +34,7 @@ pub enum ExportOutcome {
 pub enum Event {
     Outputs(Vec<(String, String)>),
     Account(String, String),
-    Saved(String, u64, bool),
+    Saved(String, u64, Option<bool>),
     Page(Route, u64, Result<Arc<Page>, &'static str>),
     PlaylistSignal(String, u64, Result<Arc<Page>, discover_weekly::UpdateError>),
     /// The page as it was the last time, from the disk.
