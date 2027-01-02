@@ -140,7 +140,7 @@ Mystify is built to be extended and restyled without touching Rust, and structur
 | --- | --- |
 | [**Extension Developer Guide**](docs/extensions.md) | Build one-file JavaScript extensions running in Mystify's sandboxed **QuickJS** runtime. Add toolbar buttons, context menus, keyboard shortcuts, settings panels, modals, playlist tools, and webhooks using `Mystify.*` APIs (plus Spicetify compatibility). Drop any `.js` file onto the window to install. |
 | [**Theme & Scripting Guide**](docs/themes.md) | Author custom `.css` themes with variables, fonts, custom wallpapers, and panel/player-bar repositioning, plus optional `<script>` blocks that react to album colors or time of day. Save your file and watch Mystify reload live. |
-| [**App Architecture & Contributing**](docs/app.md) | Workspace crate map (`mystify`, `mystify-core`, `mystify-player`, `mystify-audio`, `rust-glass`), state and playback architecture, build/test commands, adding translations across all 12 languages, and crash/debug diagnostics. |
+| [**App Architecture & Contributing**](docs/app.md) | Workspace crate map (`mystify`, `mystify-core`, `mystify-player`, `mystify-audio`, `rust-glass`), state and playback architecture, build/test commands, adding translations across all 16 languages, and crash/debug diagnostics. |
 
 Browse the documentation index in [`docs/`](docs/README.md) or explore starter scripts in [`crates/mystify/src/extensions/examples`](crates/mystify/src/extensions/examples).
 

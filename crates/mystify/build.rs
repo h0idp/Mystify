@@ -40,7 +40,7 @@ fn compress_embedded_assets(manifest: &std::path::Path) {
     let out_dir = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
     let i18n_out = out_dir.join("i18n");
     std::fs::create_dir_all(&i18n_out).expect("create OUT_DIR/i18n");
-    for code in ["ar", "de", "es", "fr", "hi", "id", "it", "ja", "pl", "pt", "ru", "tr", "zh", "zh-tw"] {
+    for code in ["ar", "cs", "de", "es", "fr", "hi", "id", "it", "ja", "pl", "pt", "ru", "tr", "zh", "zh-tw"] {
         let src = manifest.join(format!("src/i18n/{code}.json"));
         println!("cargo:rerun-if-changed={}", src.display());
         compress_gz(&src, &i18n_out.join(format!("{code}.json.gz")));

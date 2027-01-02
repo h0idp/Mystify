@@ -39,7 +39,7 @@ The repository is a Cargo workspace with five crates plus a vendored UI toolkit:
 | `css.rs` & `themes/` | CSS variable parser, hot-reloading `CssWatcher`, theme gallery (`gallery.rs`), no-code editor (`editor.rs`), file I/O (`files.rs`) |
 | `extensions/` | QuickJS sandbox (`engine.rs`), native API bridge (`bridge.rs`), Extensions gallery UI (`ui.rs`) |
 | `crash.rs` & `debug_info.rs` | Global panic hook with backtrace & breadcrumbs (`logs/last-crash.log`), privacy-safe `Copy debug info` |
-| `i18n/` | Localization loader (`mod.rs`) and 12 translation JSON catalogs (`de.json`, `es.json`, `fr.json`, `hi.json`, `id.json`, `it.json`, `ja.json`, `pl.json`, `pt.json`, `ru.json`, `tr.json`, `zh.json`) |
+| `i18n/` | Localization loader (`mod.rs`) and 15 translation JSON catalogs (`ar.json`, `cs.json`, `de.json`, `es.json`, `fr.json`, `hi.json`, `id.json`, `it.json`, `ja.json`, `pl.json`, `pt.json`, `ru.json`, `tr.json`, `zh-tw.json`, `zh.json`) |
 
 ## How data flows
 
@@ -100,8 +100,8 @@ This is a local preference; it does not remove songs from Spotify or submit reco
 ### Adding or updating UI translations
 
 1. Wrap user-visible English strings in `tr("...")` or formatted templates in `tf("Hello {name}", &[("name", name)])`.
-2. Edit all 12 JSON files in `crates/mystify/src/i18n/` (`de.json`, `es.json`, `fr.json`, `hi.json`, `id.json`, `it.json`, `ja.json`, `pl.json`, `pt.json`, `ru.json`, `tr.json`, `zh.json`). Keep `{placeholder}` names identical to the English key.
-3. Run `cargo test --locked -p mystify i18n` — `every_language_has_translations` verifies that all 12 catalogs have matching keys, non-empty values, and matching placeholders.
+2. Edit all 15 JSON files in `crates/mystify/src/i18n/` (`ar.json`, `cs.json`, `de.json`, `es.json`, `fr.json`, `hi.json`, `id.json`, `it.json`, `ja.json`, `pl.json`, `pt.json`, `ru.json`, `tr.json`, `zh-tw.json`, `zh.json`). Keep `{placeholder}` names identical to the English key.
+3. Run `cargo test --locked -p mystify i18n` — `every_language_has_translations` verifies that all 15 catalogs have the shared keys, non-empty values, and matching placeholders.
 
 You can also fix existing translations directly on GitHub with the pencil button without installing Rust.
 

@@ -24,11 +24,12 @@ pub enum Language {
     TraditionalChinese,
     Japanese,
     Arabic,
+    Czech,
 }
 
 impl Language {
     /// The most widely spoken ones first.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::English,
         Self::Chinese,
         Self::TraditionalChinese,
@@ -44,6 +45,7 @@ impl Language {
         Self::Turkish,
         Self::Italian,
         Self::Polish,
+        Self::Czech,
     ];
 
     /// As in the languages of the web.
@@ -64,6 +66,7 @@ impl Language {
             Self::TraditionalChinese => "zh-TW",
             Self::Japanese => "ja",
             Self::Arabic => "ar",
+            Self::Czech => "cs",
         }
     }
     /// Name shown in the language picker, always in that language.
@@ -84,6 +87,7 @@ impl Language {
             Self::TraditionalChinese => "繁體中文",
             Self::Japanese => "日本語",
             Self::Arabic => "العربية",
+            Self::Czech => "Čeština",
         }
     }
 
@@ -126,6 +130,7 @@ impl Language {
             }
             "ja" => Self::Japanese,
             "ar" => Self::Arabic,
+            "cs" => Self::Czech,
             _ => Self::English,
         }
     }
@@ -160,6 +165,7 @@ impl Language {
                 },
                 0x11 => Self::Japanese,
                 0x01 => Self::Arabic,
+                0x05 => Self::Czech,
                 _ => Self::English,
             };
         }
@@ -209,6 +215,7 @@ fn catalog(lang: Language) -> Option<&'static Catalog> {
         Language::TraditionalChinese => include_bytes!(concat!(env!("OUT_DIR"), "/i18n/zh-tw.json.gz")),
         Language::Japanese => include_bytes!(concat!(env!("OUT_DIR"), "/i18n/ja.json.gz")),
         Language::Arabic => include_bytes!(concat!(env!("OUT_DIR"), "/i18n/ar.json.gz")),
+        Language::Czech => include_bytes!(concat!(env!("OUT_DIR"), "/i18n/cs.json.gz")),
     };
     Some(OPEN[lang.index()].get_or_init(|| {
         let mut decoder = flate2::read::GzDecoder::new(gz);
@@ -240,6 +247,7 @@ pub fn set(language: Language) {
         Language::TraditionalChinese => "zh-TW,zh-Hant;q=0.9,zh;q=0.8,en;q=0.7",
         Language::Japanese => "ja-JP,ja;q=0.9,en;q=0.8",
         Language::Arabic => "ar-SA,ar;q=0.9,en;q=0.8",
+        Language::Czech => "cs-CZ,cs;q=0.9,en;q=0.8",
     };
     mystify_core::client::set_accept_language(Some(tag.to_string()));
 }
@@ -262,9 +270,31 @@ pub fn tr<'a>(key: &'a str) -> &'a str {
     }
 }
 
+/// Czech has a form of its own for two to four. The catalog holds the one for five and more.
+fn czech_few(pattern: &str, args: &[(&str, &str)]) -> Option<&'static str> {
+    let few = args.iter().any(|(name, value)| matches!(*name, "count" | "n") && matches!(*value, "2" | "3" | "4"));
+    if !few {
+        return None;
+    }
+    Some(match pattern {
+        "{count} songs" | "{count} tracks" => "{count} skladby",
+        "{count} albums" => "{count} alba",
+        "{count} artists" => "{count} interpreti",
+        "{count} chapters" => "{count} kapitoly",
+        "{count} episodes" => "{count} epizody",
+        "{count} duplicates" => "{count} duplikáty",
+        "{count} followers" | "{count} Followers" => "{count} sledující",
+        "{count} listeners" => "{count} posluchači",
+        "{count} monthly listeners" => "{count} posluchači měsíčně",
+        "{n} bars" => "{n} takty",
+        _ => return None,
+    })
+}
+
 /// Translates a template key containing `{name}` placeholders and fills them.
 pub fn tf(pattern: &str, args: &[(&str, &str)]) -> String {
-    let mut out = tr(pattern).to_owned();
+    let few = if current() == Language::Czech { czech_few(pattern, args) } else { None };
+    let mut out = few.unwrap_or_else(|| tr(pattern)).to_owned();
     for (name, value) in args {
         out = out.replace(&format!("{{{name}}}"), value);
     }
@@ -305,7 +335,7 @@ pub fn format_count(n: u64) -> String {
         Language::Spanish | Language::Polish if n < 10_000 => n.to_string(),
         Language::German | Language::Spanish | Language::Indonesian | Language::Portuguese
         | Language::Italian | Language::Turkish => text.replace(',', "."),
-        Language::Russian | Language::Polish | Language::French => text.replace(',', "\u{a0}"),
+        Language::Russian | Language::Polish | Language::French | Language::Czech => text.replace(',', "\u{a0}"),
     }
 }
 
@@ -356,7 +386,7 @@ fn numeric_date_for(lang: Language, year: Option<i64>, month: u32, day: u32) -> 
         Language::Chinese | Language::TraditionalChinese | Language::Japanese => {
             return year.map(|y| format!("{y}/")).unwrap_or_default() + &format!("{month}/{day}");
         }
-        Language::Russian | Language::Polish | Language::German | Language::Turkish => '.',
+        Language::Russian | Language::Polish | Language::German | Language::Turkish | Language::Czech => '.',
         _ => '/',
     };
     format!("{day:02}{mark}{month:02}") + &year.map(|y| format!("{mark}{y}")).unwrap_or_default()
@@ -389,7 +419,7 @@ fn release_date_for(lang: Language, raw: &str, short_month: bool) -> String {
                 format!("{name} {year}")
             }
             Language::Chinese | Language::TraditionalChinese | Language::Japanese => format!("{year}/{m}"),
-            Language::Russian | Language::Polish | Language::German | Language::Turkish => {
+            Language::Russian | Language::Polish | Language::German | Language::Turkish | Language::Czech => {
                 format!("{m:02}.{year}")
             }
             _ => format!("{m:02}/{year}"),
@@ -456,6 +486,7 @@ mod tests {
         assert_eq!(Language::from_locale("zh-MO"), Language::TraditionalChinese);
         assert_eq!(Language::from_locale("zh-Hans"), Language::Chinese);
         assert_eq!(Language::from_locale("ar_SA.UTF-8"), Language::Arabic);
+        assert_eq!(Language::from_locale("cs_CZ.UTF-8"), Language::Czech);
         assert_eq!(Language::from_locale("sv_SE"), Language::English);
     }
 
@@ -478,11 +509,11 @@ mod tests {
             }
             let map = catalog(language).expect("catalog");
             assert!(map.len() > 100, "{language:?} catalog too small");
-            assert_eq!(map.len(), base.len(), "{language:?} key count");
-            for (key, translation) in base {
-                let value = map
-                    .get(key)
-                    .unwrap_or_else(|| panic!("{language:?} missing {key:?}"));
+            // A catalog may hold more keys. The languages without them show those in English.
+            for key in base.keys() {
+                assert!(map.contains_key(key), "{language:?} missing {key:?}");
+            }
+            for (key, value) in map {
                 assert!(!value.trim().is_empty(), "{language:?} empty {key:?}");
                 let placeholders = |s: &str| {
                     let mut found: Vec<String> = s
@@ -495,7 +526,7 @@ mod tests {
                 };
                 assert_eq!(
                     placeholders(key),
-                    placeholders(translation),
+                    placeholders(value),
                     "{language:?} placeholders for {key:?}"
                 );
             }
@@ -556,6 +587,23 @@ mod tests {
             map["Welcome to Mystify"],
             lookup(Language::Russian, "Welcome to Mystify").unwrap()
         );
+    }
+
+    #[test]
+    fn czech_counts_take_the_right_form() {
+        let songs = |count| czech_few("{count} songs", &[("count", count)]);
+        for count in ["2", "3", "4"] {
+            assert_eq!(songs(count), Some("{count} skladby"));
+        }
+        for count in ["0", "1", "5", "12", "22", "104"] {
+            assert_eq!(songs(count), None);
+        }
+        assert_eq!(czech_few("{n} bars", &[("n", "4")]), Some("{n} takty"));
+        assert_eq!(czech_few("{count} waiting", &[("count", "2")]), None);
+        assert_eq!(lookup(Language::Czech, "{count} songs"), Some("{count} skladeb"));
+        assert_eq!(lookup(Language::Czech, "Settings"), Some("Nastavení"));
+        assert_eq!(release_date_for(Language::Czech, "2024-11-08", false), "08.11.2024");
+        assert_eq!(release_date_for(Language::Czech, "2024-11", false), "11.2024");
     }
 
     #[test]
