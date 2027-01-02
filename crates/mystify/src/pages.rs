@@ -20,6 +20,12 @@ const TIGHT_HEAD: f32 = 112.;
 const ENTRY: f32 = 64.;
 /// Below this width a page gives its covers up to keep names readable.
 pub const TIGHT: f32 = 440.;
+/// The large poster has room for the glass action row only at the widest cover size.
+/// Share this decision with the artwork transition and the short page heads.
+fn poster_header(width: f32) -> bool {
+    css::spotify() || (css::active().parts.get(css::Part::CollectionHeader) == 1 && spotify::head_cover(width) >= 208.)
+}
+
 const SEARCH_FILTERS: &[&str] = &[
     "All",
     "Tracks",
@@ -800,7 +806,7 @@ impl Desk {
     }
     /// Cover, name, facts and actions within the height of the cover.
     fn head(&mut self, ui: &mut Ui, h: &Head, order: Option<&[usize]>) {
-        if css::spotify() {
+        if poster_header(ui.available_width()) {
             return self.spotify_head(ui, h, order);
         }
         let tight = ui.available_width() < TIGHT;
@@ -830,7 +836,7 @@ impl Desk {
     /// The head of a page without songs: a cover and a name, in one of two `sizes`. Returns what is
     /// next to the cover, its height, and where the lines under the name begin.
     fn small_head(&mut self, ui: &mut Ui, cover: (&ImageSet, bool, Icon), kind: &str, title: &str, sizes: (f32, f32)) -> (Rect, f32, f32) {
-        if css::spotify() {
+        if poster_header(ui.available_width()) {
             let below = 92.;
             return (self.poster(ui, cover, kind, title, false, below), below, 0.);
         }
@@ -2834,4 +2840,18 @@ fn playlist_filter_matches_title_artist_album_and_multiword() {
     assert!(track_matches_filter(&t, "chase rain"));
     assert!(track_matches_filter(&t, "beauty midnight"));
     assert!(!track_matches_filter(&t, "chase nonexistent"));
+}
+
+#[test]
+fn glass_poster_and_cover_transition_share_the_same_breakpoint() {
+    css::set_skin(Skin::Glass);
+    let wide = rect(40., 10., 980., 650.);
+    let old = css::active();
+    let theme = crate::themes::shipped().iter().find(|t| t.id == "gallery:midnight-glass").unwrap();
+    css::set_active(theme.colors);
+    assert_eq!(Desk::hero_slot(wide, 12.), rect(40., 22., 208., 208.));
+    assert_eq!(Desk::hero_slot(rect(0., 0., 859., 500.), 0.).width(), HEAD);
+    assert!(!poster_header(TIGHT - 1.));
+    css::set_active(old);
+    assert!(!poster_header(wide.width()));
 }

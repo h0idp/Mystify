@@ -1,0 +1,104 @@
+/*
+ * @name Midnight Glass
+ * @author Mystify contributors
+ * @layout glass
+ * @about Mystify × Liquid Glass · Midnight
+ */
+
+:root {
+  --bg-top: #0f0c19;
+  --bg-bottom: #040408;
+  --bg-glow: #c0adff28;
+  --wallpaper-opacity: 82%;
+  --panel: #0a0a0a;
+  --raised: #181818;
+  --hover: #262626;
+  --popup: #181818;
+  --text: #faf9ff;
+  --muted: #b9b7cb;
+  --faint: #9896af;
+  --accent: #c0adff;
+  --ink: #1b1033;
+  --collection-header: mystify;
+  --player-album: on;
+}
+
+<script>
+const { theme, settings } = Mystify;
+const lights = {
+    Frost: ["#9fcfff", "#426bff"],
+    Silver: ["#e8e8e8", "#b0b0b0"],
+    Iris: ["#c7afff", "#975aff"],
+    Mint: ["#8de7d4", "#24bbaa"],
+    "Liquid Glass": ["#c0adff", "#c0adff"],
+    Mystify: ["#1ed760", "#1ed760"],
+};
+const translations = {
+    "en": ["Accent and glow", "Black background without glow", "Cover behind the glass (%)", "Panel corners (px)", "Compact spacing", "Frost", "Silver", "Iris", "Mint", "Album cover", "Midnight darkness (%)", "Large Mystify titles", "Picture disc in player"],
+    "tr": ["Vurgu ve parlama", "Parlamasız siyah arka plan", "Cam arkasındaki kapak (%)", "Panel köşeleri (px)", "Sık görünüm", "Buz mavisi", "Gümüş", "Mor", "Nane yeşili", "Albüm kapağı", "Midnight koyuluğu (%)", "Büyük Mystify başlıkları", "Oynatıcıda resimli plak"],
+    "de": ["Akzent und Schimmer", "Schwarzer Hintergrund ohne Schimmer", "Cover hinter dem Glas (%)", "Paneelecken (px)", "Kompakte Abstände", "Eisblau", "Silber", "Violett", "Minze", "Albumcover", "Midnight-Dunkelheit (%)", "Große Mystify-Titel", "Bildplatte im Player"],
+    "es": ["Acento y brillo", "Fondo negro sin brillo", "Portada tras el cristal (%)", "Esquinas del panel (px)", "Espaciado compacto", "Azul hielo", "Plata", "Violeta", "Menta", "Portada del álbum", "Oscuridad de Midnight (%)", "Títulos grandes de Mystify", "Disco ilustrado en el reproductor"],
+    "fr": ["Accent et lueur", "Fond noir sans lueur", "Pochette sous le verre (%)", "Coins du panneau (px)", "Espacement compact", "Bleu glacier", "Argent", "Violet", "Menthe", "Pochette de l’album", "Assombrissement Midnight (%)", "Grands titres Mystify", "Disque illustré dans le lecteur"],
+    "it": ["Accento e bagliore", "Sfondo nero senza bagliore", "Copertina dietro il vetro (%)", "Angoli del pannello (px)", "Spaziatura compatta", "Azzurro ghiaccio", "Argento", "Viola", "Menta", "Copertina dell’album", "Oscurità Midnight (%)", "Titoli grandi di Mystify", "Disco illustrato nel lettore"],
+    "pt": ["Destaque e brilho", "Fundo preto sem brilho", "Capa atrás do vidro (%)", "Cantos do painel (px)", "Espaçamento compacto", "Azul-gelo", "Prata", "Violeta", "Menta", "Capa do álbum", "Escurecimento Midnight (%)", "Títulos grandes do Mystify", "Disco ilustrado no reprodutor"],
+    "id": ["Aksen dan cahaya", "Latar hitam tanpa cahaya", "Sampul di balik kaca (%)", "Sudut panel (px)", "Jarak rapat", "Biru es", "Perak", "Ungu", "Hijau mint", "Sampul album", "Kegelapan Midnight (%)", "Judul besar Mystify", "Piringan bergambar di pemutar"],
+    "ru": ["Акцент и свечение", "Чёрный фон без свечения", "Обложка за стеклом (%)", "Углы панелей (пикс.)", "Компактный вид", "Ледяной голубой", "Серебро", "Фиолетовый", "Мятный", "Обложка альбома", "Затемнение Midnight (%)", "Крупные заголовки Mystify", "Пластинка с обложкой в плеере"],
+    "pl": ["Akcent i poświata", "Czarne tło bez poświaty", "Okładka za szkłem (%)", "Rogi paneli (px)", "Małe odstępy", "Lodowy błękit", "Srebro", "Fiolet", "Mięta", "Okładka albumu", "Przyciemnienie Midnight (%)", "Duże tytuły Mystify", "Płyta z okładką w odtwarzaczu"],
+    "hi": ["मुख्य रंग और चमक", "बिना चमक की काली पृष्ठभूमि", "काँच के पीछे कवर (%)", "पैनल के कोने (px)", "कम अंतर", "बर्फ़ीला नीला", "चाँदी", "बैंगनी", "पुदीना", "एल्बम कवर", "Midnight का अँधेरा (%)", "बड़े Mystify शीर्षक", "प्लेयर में कवर वाली डिस्क"],
+    "ja": ["アクセントと光彩", "光彩のない黒い背景", "ガラス越しのカバー (%)", "パネルの角丸 (px)", "間隔を詰める", "アイスブルー", "シルバー", "バイオレット", "ミント", "アルバムカバー", "Midnight の暗さ (%)", "Mystify の大きなタイトル", "プレーヤーにピクチャーディスクを表示"],
+    "zh": ["强调色与光晕", "无光晕的黑色背景", "玻璃后的封面 (%)", "面板圆角 (px)", "紧凑间距", "冰蓝", "银色", "紫罗兰", "薄荷绿", "专辑封面", "Midnight 暗度 (%)", "Mystify 大标题", "播放器中显示封面唱片"],
+    "zh-TW": ["強調色與光暈", "無光暈的黑色背景", "玻璃後方的封面 (%)", "面板圓角 (px)", "緊密間距", "冰藍", "銀色", "紫羅蘭", "薄荷綠", "專輯封面", "Midnight 暗度 (%)", "Mystify 大標題", "播放器中顯示封面唱片"],
+    "ar": ["اللون المميز والتوهج", "خلفية سوداء بلا توهج", "الغلاف خلف الزجاج (%)", "زوايا اللوحة (بكسل)", "تباعد ضيق", "أزرق جليدي", "فضي", "بنفسجي", "نعناعي", "غلاف الألبوم", "تعتيم Midnight (%)", "عناوين Mystify كبيرة", "قرص مصوّر في المشغّل"],
+};
+const labels = translations[navigator.language] ?? translations.en;
+const choices = ["Liquid Glass", "Mystify", "Album", "Silver", "Frost", "Iris", "Mint"];
+const names = ["Liquid Glass", "Mystify", labels[9], labels[6], labels[5], labels[7], labels[8]];
+const options = choices.map((value, i) => ({ value, label: names[i] }));
+
+settings.define([
+    { id: "light", type: "select", label: labels[0], options, default: "Liquid Glass" },
+    { id: "depth", type: "number", label: labels[10], min: 0, max: 100, step: 5, default: 55 },
+    { id: "art", type: "number", label: labels[2], min: 0, max: 100, step: 1, default: 82 },
+    { id: "black", type: "toggle", label: labels[1], default: false },
+    { id: "poster", type: "toggle", label: labels[11], default: true },
+    { id: "disc", type: "toggle", label: labels[12], default: false },
+    { id: "radius", type: "number", label: labels[3], min: 0, max: 32, step: 2, default: 26 },
+    { id: "compact", type: "toggle", label: labels[4], default: false },
+]);
+
+function palette() {
+    const choice = settings.get("light");
+    const cover = Mystify.Player.data?.item?.color;
+    if (choice !== "Album" || !cover) return lights[choice] ?? lights["Liquid Glass"];
+    const hue = theme.mix(theme.shade(cover, 0.56), cover, 0.18);
+    const accent = theme.readable(theme.mix(hue, "#ffffff", 0.42), "#263249", 5);
+    return [accent, theme.mix(hue, "#4753f6", 0.20)];
+}
+
+function paint() {
+    const [accent, glow] = palette();
+    const black = settings.get("black");
+    const depth = black ? 1 : settings.get("depth") / 100;
+    const compact = settings.get("compact");
+    // Keep the native cover transition, motion, material, and brightness limit.
+    theme.set({
+        accent,
+        bgTop: theme.mix("#211c38", "#000000", depth),
+        bgBottom: theme.mix("#090911", "#000000", depth),
+        bgGlow: depth === 1 ? "transparent" : glow + Math.round(88 * (1 - depth)).toString(16).padStart(2, "0"),
+        wallpaperOpacity: black ? 0 : settings.get("art") / 100,
+        collectionHeader: settings.get("poster") && !compact ? "mystify" : "default",
+        playerCover: settings.get("disc") ? "picture-disc" : "square",
+        panelRadius: settings.get("radius") + "px",
+        rowHeight: compact ? "42px" : "48px",
+        gap: compact ? "8px" : "12px",
+        coverSize: compact ? "144px" : "168px",
+    });
+}
+
+Mystify.Player.addEventListener("colorchange", () => {
+    if (settings.get("light") === "Album") paint();
+});
+settings.onChange(paint);
+paint();
+</script>

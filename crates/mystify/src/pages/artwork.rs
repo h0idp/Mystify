@@ -5,7 +5,7 @@ impl Desk {
     /// Where the cover of a page head is while the page is not scrolled.
     pub fn hero_slot(body: Rect, inset: f32) -> Rect {
         let w = body.width().min(PAGE);
-        let z = if css::spotify() { spotify::head_cover(w) } else if w < TIGHT { TIGHT_HEAD } else { HEAD };
+        let z = if poster_header(w) { spotify::head_cover(w) } else if w < TIGHT { TIGHT_HEAD } else { HEAD };
         rect(body.left(), body.top() + inset, z, z)
     }
     /// The cover of a page head, unless it is still on its way from the card that opened the page.

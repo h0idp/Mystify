@@ -615,7 +615,7 @@ impl Desk {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     pub fn contrast(a: u32, b: u32) -> f32 {

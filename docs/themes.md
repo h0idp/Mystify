@@ -129,6 +129,7 @@ First value listed is the default. Most arrangement variables apply to the Mysti
 | `--player-cover` | `square`, `record`, `picture-disc` | Standard cover, black vinyl record, or spinning full-bleed circular artwork |
 | `--player-album` | `off`, `on` | Shows the album name under the artist in the player bar |
 | `--backdrop` | `none`, `cover`, `moving` | Shows the blurred playing cover behind panels (`moving` gently drifts while playing) |
+| `--collection-header` | `default`, `mystify` | Use Mystify’s large artwork and title on Liquid Glass pages with at least 860 points of content width. Narrow pages retain the compact glass header. |
 | `--page-tint` | `0%` – `100%` | Intensity of the cover color wash at the top of album/playlist/artist pages |
 
 ### Glass & opacity

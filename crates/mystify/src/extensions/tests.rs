@@ -30,6 +30,9 @@ fn temp() -> PathBuf {
     dir
 }
 fn start_in(dir: &std::path::Path, code: &str) -> Bench {
+    start_in_language(dir, code, "en")
+}
+fn start_in_language(dir: &std::path::Path, code: &str, language: &str) -> Bench {
     let (tx, calls) = mpsc::channel();
     let start = Start {
         run: 7,
@@ -37,7 +40,7 @@ fn start_in(dir: &std::path::Path, code: &str) -> Bench {
         code: code.into(),
         storage: dir.join("test.json"),
         log: dir.join("test.log"),
-        info: json!({ "name": "Test", "version": "1", "language": "en", "state": state(&a_song("one", false), true, 1000), "queue": [song(&a_song("two", false), None)] }),
+        info: json!({ "name": "Test", "version": "1", "language": language, "state": state(&a_song("one", false), true, 1000), "queue": [song(&a_song("two", false), None)] }),
     };
     Bench { handle: Handle::start(start, tx, Arc::new(|| ())).unwrap(), calls, storage: dir.join("test.json") }
 }
@@ -700,4 +703,74 @@ fn cosmos_safe_get_stats_and_modal_html_stripping() {
     let b = start("Spicetify.PopupModal.display({ title: 'Info', content: '<p>Hello <b>Mystify</b></p><br>&amp; friends' })");
     let Call::Modal { text, .. } = b.next() else { panic!("expected modal") };
     assert_eq!(text, "Hello Mystify\n\n& friends");
+}
+
+#[test]
+fn midnight_glass_preserves_choices_when_switching_backgrounds() {
+    let b = theme_script("gallery:midnight-glass");
+    let initial = painted(&b);
+    assert_eq!(initial.accent, Some(crate::ui_kit::ACCENT));
+    assert_eq!(initial.wallpaper_opacity, Some(0.82));
+    assert_eq!(initial.parts.get(css::Part::CollectionHeader), 1);
+    assert_eq!(initial.parts.get(css::Part::PlayerCover), 0);
+    assert_eq!(initial.row_height, Some(48.));
+    let change = |id: &str, value: serde_json::Value| {
+        b.handle.send(&json!({ "type": "settings_change", "id": id, "value": value }));
+        painted(&b)
+    };
+    assert_eq!(change("light", json!("Mystify")).accent, Some(Color::hex(0x1ed760)));
+    assert_eq!(change("disc", json!(true)).parts.get(css::Part::PlayerCover), 2);
+    assert_eq!(change("poster", json!(false)).parts.get(css::Part::CollectionHeader), 0);
+    assert_eq!(change("poster", json!(true)).parts.get(css::Part::CollectionHeader), 1);
+    assert_eq!(change("light", json!("Iris")).accent, Some(Color::hex(0xc7afff)));
+    assert_eq!(change("radius", json!(0)).panel_radius, Some(0.));
+    assert_eq!(change("compact", json!(true)).row_height, Some(42.));
+    assert_eq!(change("art", json!(25)).wallpaper_opacity, Some(0.25));
+    let black = change("black", json!(true));
+    assert_eq!(black.bg_top, Some(Color::BLACK));
+    assert_eq!(black.bg_glow, Some(Color::TRANSPARENT));
+    assert_eq!(black.wallpaper_opacity, Some(0.));
+    let back = change("black", json!(false));
+    assert_eq!(back.wallpaper_opacity, Some(0.25));
+    assert_eq!(back.accent, Some(Color::hex(0xc7afff)));
+    assert_eq!(back.gap, Some(8.));
+    assert_eq!(back.parts.get(css::Part::CollectionHeader), 0);
+    assert_eq!(change("depth", json!(0)).bg_top, Some(Color::hex(0x211c38)));
+}
+
+#[test]
+fn midnight_glass_localizes_labels_without_changing_palette_ids() {
+    let themes = crate::themes::files::Library::default();
+    let script = themes.find("gallery:midnight-glass").unwrap().script.as_deref().unwrap();
+    for lang in crate::i18n::Language::ALL {
+        let b = start_in_language(&temp(), script, lang.code());
+        let Call::SettingsSchema { fields } = b.next() else { panic!() };
+        assert_eq!(fields.len(), 8);
+        assert!(fields.iter().all(|f| !f.label.is_empty()));
+        assert_eq!(fields[0].label == "Accent and glow", lang.code() == "en");
+        let choices = &fields[0].options;
+        assert_eq!(choices.iter().map(|o| o.value.as_str()).collect::<Vec<_>>(), ["Liquid Glass", "Mystify", "Album", "Silver", "Frost", "Iris", "Mint"]);
+        if lang.code() == "tr" {
+            assert_eq!(fields[0].label, "Vurgu ve parlama");
+            assert_eq!(choices[4].label, "Buz mavisi");
+        }
+    }
+}
+
+#[test]
+fn midnight_glass_uses_readable_cover_colors_and_falls_back_without_art() {
+    let b = theme_script("gallery:midnight-glass");
+    let initial = painted(&b);
+    assert_eq!(initial.accent, Some(crate::ui_kit::ACCENT));
+    b.handle.send(&json!({ "type": "settings_change", "id": "light", "value": "Album" }));
+    let mut last = painted(&b).accent;
+    for color in [Some(0x010101), Some(0xfefefe), Some(0xff0033), Some(0x1122cc), None] {
+        let song = Track { color, ..a_song("cover", false) };
+        b.handle.send(&json!({ "type": "state", "state": state(&song, true, 0) }));
+        let t = painted(&b);
+        assert_ne!(last, t.accent);
+        assert!(crate::themes::tests::contrast(t.accent.unwrap().to_hex(), 0x263249) >= 4.5);
+        last = t.accent;
+    }
+    assert_eq!(last, initial.accent);
 }

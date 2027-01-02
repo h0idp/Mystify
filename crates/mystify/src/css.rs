@@ -34,8 +34,10 @@ pub enum Part {
     Backdrop,
     /// The side of the window where the library is.
     Library,
+    /// Use the Mystify poster treatment on wide Liquid Glass pages.
+    CollectionHeader,
 }
-pub const PARTS: [(&str, &[&str]); 9] = [
+pub const PARTS: [(&str, &[&str]); 10] = [
     ("--player", &["bottom", "top"]),
     ("--player-frame", &["off", "on"]),
     ("--panel-titles", &["off", "on"]),
@@ -45,6 +47,7 @@ pub const PARTS: [(&str, &[&str]); 9] = [
     ("--player-album", &["off", "on"]),
     ("--backdrop", &["none", "cover", "moving"]),
     ("--library", &["left", "right"]),
+    ("--collection-header", &["default", "mystify"]),
 ];
 /// Which value of [`PARTS`] is set, for each of them.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

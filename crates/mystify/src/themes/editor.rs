@@ -51,6 +51,7 @@ const PARTS: [(&str, &[&str]); css::PARTS.len()] = [
     ("Album in the player", &["Off", "On"]),
     ("Cover behind the app", &["Off", "On", "Moving"]),
     ("Place of the library", &["Left", "Right"]),
+    ("Page title", &["Default", "Mystify"]),
 ];
 
 fn css_color(c: Color) -> String {

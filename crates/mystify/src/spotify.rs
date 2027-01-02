@@ -657,7 +657,7 @@ impl Desk {
         self.hero_cover(ui, sub(a, 0., 0., z, z), art, round, fallback);
         let b = Rect { min: vec2(a.left() + z + 24., a.top()), max: a.max };
         let w = b.width();
-        let sizes = if z > 180. { [86., 65., 43.] } else if z > 130. { [58., 43., 29.] } else { [36., 29., 22.] };
+        let sizes = if !css::spotify() { [72., 54., 36.] } else if z > 180. { [86., 65., 43.] } else if z > 130. { [58., 43., 29.] } else { [36., 29., 22.] };
         let one = sizes.into_iter().find(|s| ui.ctx.measure(title, *s, Weight::Black).x <= w);
         let l = clamp(ui, title, one.unwrap_or(sizes[2]), Weight::Black, w, if one.is_some() { 1 } else { 2 });
         let y = a.bottom() - below - l.size.y;
@@ -680,14 +680,18 @@ impl Desk {
             _ => tr("Playlist"),
         };
         let w = ui.available_width() - head_cover(ui.available_width()) - 24.;
-        let about = (!h.text.is_empty() && kind == tr("Playlist")).then(|| clamp(ui, &h.text, 12.5, Weight::Regular, w, 2));
+        let glass = !css::spotify();
+        let about = (!glass && !h.text.is_empty() && kind == tr("Playlist")).then(|| clamp(ui, &h.text, 12.5, Weight::Regular, w, 2));
         let tall = about.as_ref().map_or(0., |l| l.size.y + 6.);
         let icon = if h.liked { Icon::Heart } else { Icon::Music };
-        let b = self.poster(ui, (h.art, h.round, icon), kind, h.title, h.verified, 32. + tall);
+        // Keep the floating controls next to the artwork in Liquid Glass.
+        // The existing blurb and sorting controls stay below the cover.
+        let controls = if glass { 60. } else { 0. };
+        let b = self.poster(ui, (h.art, h.round, icon), kind, h.title, h.verified, 32. + tall + controls);
         if let Some(l) = about {
             ui.painter().text(b.min + vec2(0., 4.), &l, muted_color())
         }
-        let line = sub(b, 0., b.height() - 26., w, 24.);
+        let line = sub(b, 0., b.height() - controls - 26., w, 24.);
         let mut x = 0.;
         let mixed = h.rows.own.filter(|_| self.mixes(uri));
         if mixed.is_some() && w > 210. {
@@ -728,6 +732,10 @@ impl Desk {
             h.facts.join(" • ")
         };
         text(ui, sub(line, x, 0., w - x, 24.), &format!("{more}{facts}"), 12.5, Weight::Regular, WHITE);
+        if glass {
+            self.actions(ui, sub(b, 0., b.height() - 44., w, 44.), h, order);
+            return;
+        }
         ui.space(SIDE * 2.);
         let a = row(ui, 56.);
         self.v.head_actions = a;
