@@ -40,6 +40,9 @@ fi
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$APP_DIR" 2>/dev/null || true
 fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache --force --ignore-theme-index "$DATA_DIR/icons/hicolor" 2>/dev/null || true
+fi
 
 echo "Installed binary:   $BIN_DIR/Mystify"
 echo "Installed launcher: $APP_DIR/mystify.desktop"
