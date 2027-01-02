@@ -71,6 +71,8 @@ pub(crate) struct Engine {
     pub(crate) manual_crossfade: bool,
     /// Keep `self.player` alive across the pending load so the next track can crossfade into it.
     pub(crate) keep_player_for_crossfade: bool,
+    /// True while joined as a guest in someone else's Spotify Jam.
+    pub(crate) jam_guest: bool,
 }
 
 impl Engine {
@@ -123,11 +125,12 @@ impl Engine {
             pitch_track_started: false,
             manual_crossfade: false,
             keep_player_for_crossfade: false,
+            jam_guest: false,
         }
     }
 
     pub(crate) fn can_autoplay(&self) -> bool {
-        !self.sleep_at_end && self.sessions.once.is_none() && self.queue.before_dj.is_none()
+        !self.jam_guest && !self.sleep_at_end && self.sessions.once.is_none() && self.queue.before_dj.is_none()
             && self.queue.auto_advance && self.queue.repeat == RepeatMode::Off
     }
 
@@ -1132,7 +1135,7 @@ impl Engine {
             self.sleep_at_end = false;
             return true;
         }
-        if self.queue.auto_advance && !self.sleep_at_end {
+        if self.queue.auto_advance && !self.sleep_at_end && !self.jam_guest {
             let repeat = self.queue.repeat == RepeatMode::Track && self.state.now_playing.as_ref()
                 .is_some_and(|t| !self.queue.is_blocked(t));
             let next = if repeat { self.state.now_playing.clone() } else { self.queue.next_track(true) };
@@ -1437,6 +1440,12 @@ impl Engine {
                 self.state.auto_advance = on;
                 self.refresh_duration();
                 self.publish();
+            }
+            PlayerCommand::SetJamGuest(on) => {
+                self.jam_guest = on;
+                if on {
+                    self.autoplay = None;
+                }
             }
             PlayerCommand::AddToQueue(t) => {
                 if !t.is_playable() {
@@ -1938,7 +1947,7 @@ impl Engine {
                     return;
                 }
                 // Repeat-one restarts in place.
-                if self.queue.auto_advance && self.queue.repeat == RepeatMode::Track
+                if self.queue.auto_advance && !self.jam_guest && self.queue.repeat == RepeatMode::Track
                     && !self.state.now_playing.as_ref().is_some_and(|t| self.queue.is_blocked(t)) {
                     let _ = player.seek_ms(0);
                     player.resume();
@@ -1950,7 +1959,7 @@ impl Engine {
                     std::thread::sleep(Duration::from_millis(20));
                     continue;
                 }
-                let next = if self.queue.auto_advance {
+                let next = if self.queue.auto_advance && !self.jam_guest {
                     self.queue.next_track(true)
                 } else {
                     None
@@ -2032,7 +2041,7 @@ impl Engine {
             }
             // Wait out rapid skips, then warm the next track early enough to
             // cover slower links (especially Linux/WSL) before this one ends.
-            if !warmed && !self.sleep_at_end && !self.state.clip && self.state.playing && self.queue.auto_advance
+            if !warmed && !self.sleep_at_end && !self.jam_guest && !self.state.clip && self.state.playing && self.queue.auto_advance
                 && self.queue.repeat != RepeatMode::Track
                 && (pos >= 1500 || duration_ms.saturating_sub(pos) <= 12000) {
                 warmed = true;

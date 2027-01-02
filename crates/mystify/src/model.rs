@@ -1438,6 +1438,12 @@ pub struct Extras {
     /// Hide scrollbars across scrollable lists and panels (wheel/trackpad scrolling still works).
     #[serde(default)]
     pub hide_scrollbars: bool,
+    /// Hide the volume percentage label next to the player bar volume slider.
+    #[serde(default)]
+    pub hide_volume_percent: bool,
+    /// Hide the "From ..." playback context label in full-screen Now Playing.
+    #[serde(default)]
+    pub hide_stage_context: bool,
     pub library_view: LibraryView,
     pub library_sort: LibrarySort,
     /// Width the listener gave the library. 0 is the usual one.
@@ -2028,6 +2034,8 @@ pub struct View {
     pub strip_inertia: Option<StripInertia>,
     /// The line of buttons in the head of a list, where the Spotify version puts its sort order.
     pub head_actions: Rect,
+    /// Right edge of the left-side buttons in `head_actions`, to avoid overlapping sort/search.
+    pub head_actions_end: f32,
     /// Full-page synced lyrics open independently of the right side panel (so Lyrics + Queue work together).
     pub lyrics_open: bool,
     /// Available displays (`(id, label)`) populated from the host window for Settings → General.

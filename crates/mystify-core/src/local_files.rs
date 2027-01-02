@@ -825,6 +825,43 @@ pub fn decode_lyrics_bytes(bytes: &[u8]) -> String {
     mystify_audio::text::decode(bytes)
 }
 
+fn parse_editor_timestamp(tag: &str) -> Option<u64> {
+    let mut parts = tag.trim().split(':');
+    let m_s = parts.next()?.trim();
+    let s_s = parts.next()?.trim();
+    let extra = parts.next().map(str::trim);
+    if parts.next().is_some() {
+        return None;
+    }
+    let m = m_s.parse::<u64>().ok()?;
+    let ms = match extra {
+        None => {
+            let s = s_s.parse::<f64>().ok()?;
+            if !s.is_finite() || s < 0.0 || s >= 60.0 {
+                return None;
+            }
+            (s * 1000.0).round() as u64
+        }
+        Some(frac) => {
+            // Support `[mm:ss:xx]` and `[mm:ss:xxx]` colon-delimited fractional seconds.
+            if s_s.is_empty() || frac.is_empty() || !frac.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            let secs = s_s.parse::<u64>().ok()?;
+            if secs >= 60 {
+                return None;
+            }
+            let f_ms = match frac.len() {
+                1 => frac.parse::<u64>().ok()? * 100,
+                2 => frac.parse::<u64>().ok()? * 10,
+                _ => frac[..3].parse::<u64>().ok()?,
+            };
+            secs.saturating_mul(1000).saturating_add(f_ms)
+        }
+    };
+    Some(m.saturating_mul(60_000).saturating_add(ms))
+}
+
 /// Parses raw plain text or `.lrc` text into editable `(optional timestamp_ms, line_text)` entries.
 pub fn parse_lrc_editor_lines(raw: &str) -> Vec<(Option<u64>, String)> {
     let mut out = Vec::new();
@@ -833,18 +870,14 @@ pub fn parse_lrc_editor_lines(raw: &str) -> Vec<(Option<u64>, String)> {
         if rest.is_empty() {
             continue;
         }
-        let mut stamp: Option<u64> = None;
+        let mut stamps: Vec<u64> = Vec::new();
         while let Some(after) = rest.strip_prefix('[') {
             let Some(close) = after.find(']') else { break };
             let tag = &after[..close];
-            if let Some((m_s, s_s)) = tag.split_once(':') {
-                if let (Ok(m), Ok(s)) = (m_s.trim().parse::<u64>(), s_s.trim().parse::<f64>()) {
-                    if s.is_finite() && s >= 0.0 && s < 60.0 {
-                        stamp = Some(m.saturating_mul(60_000).saturating_add((s * 1000.0).round() as u64));
-                        rest = after[close + 1..].trim();
-                        continue;
-                    }
-                }
+            if let Some(ms) = parse_editor_timestamp(tag) {
+                stamps.push(ms);
+                rest = after[close + 1..].trim();
+                continue;
             }
             // Skip metadata tags like [ar:...] or [ti:...]
             if tag.contains(':') {
@@ -853,25 +886,47 @@ pub fn parse_lrc_editor_lines(raw: &str) -> Vec<(Option<u64>, String)> {
             break;
         }
         if !rest.is_empty() {
-            out.push((stamp, rest.to_owned()));
+            if stamps.is_empty() {
+                out.push((None, rest.to_owned()));
+            } else {
+                for ms in stamps {
+                    out.push((Some(ms), rest.to_owned()));
+                }
+            }
+        }
+    }
+    if out.len() > 1 && out.iter().any(|(s, _)| s.is_some()) {
+        // Keep unstamped lines in relative order after sorting stamped entries only when multi-stamp expansion occurred.
+        let has_out_of_order = out
+            .windows(2)
+            .any(|w| matches!((w[0].0, w[1].0), (Some(a), Some(b)) if a > b));
+        if has_out_of_order {
+            out.sort_by_key(|(s, _)| s.unwrap_or(u64::MAX));
         }
     }
     out
 }
 
 /// Saves custom or time-synced `.lrc` lyrics for a local track.
-/// Writes beside the audio file as `<audio>.lrc` when writable; otherwise saves
-/// inside Mystify's data folder (`lyrics/<hash>.lrc`).
+/// Writes beside the audio file as `<audio>.lrc` when writable and readable back
+/// without being shadowed; otherwise saves inside Mystify's data folder (`lyrics/<hash>.lrc`).
 pub fn save_local_lyrics(uri: &str, content: &str) -> Result<PathBuf, String> {
+    let fallback = custom_lyrics_path(uri);
     if let Some(audio) = path_for_uri(uri) {
         let sidecar = audio.with_extension("lrc");
         if let Some(parent) = sidecar.parent() {
             if parent.is_dir() && fs::write(&sidecar, content.as_bytes()).is_ok() {
-                return Ok(sidecar);
+                // Verify the sidecar actually reads back identically (not shadowed by .ttml/.xml
+                // or blocked by local file guards).
+                let matches_sidecar = lyric_sidecar(&audio)
+                    .is_some_and(|(_, bytes)| bytes.as_slice() == content.as_bytes());
+                if matches_sidecar {
+                    let _ = fs::remove_file(&fallback);
+                    return Ok(sidecar);
+                }
             }
         }
     }
-    let fallback = custom_lyrics_path(uri);
     if let Some(parent) = fallback.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("create lyrics dir: {e}"))?;
     }
@@ -879,29 +934,88 @@ pub fn save_local_lyrics(uri: &str, content: &str) -> Result<PathBuf, String> {
     Ok(fallback)
 }
 
-/// Loads local lyrics for a `spotify:local:` URI using an already-resolved
-/// [`LocalFile`] (avoiding duplicate registry lookups): checks sibling
-/// `.lrc`/`.txt`/`.xml`, custom saved `.lrc` in Mystify's data folder, and
-/// embedded audio tags (`USLT` / `LYRICS`).
-pub fn load_local_lyrics_with_file(uri: &str, file: Option<&LocalFile>) -> Option<crate::lyrics::Lyrics> {
-    let path = file.map(|f| f.path.as_path());
-    let mut parsed = if let Some(path) = path {
-        if let Some((timed, bytes)) = lyric_sidecar(path) {
-            crate::lyrics::parse_lrc(timed, &bytes)
-        } else {
-            None
+fn sidecar_mtime(audio: &Path) -> Option<std::time::SystemTime> {
+    for ext in ["ttml", "TTML", "xml", "XML", "lrc", "LRC", "txt", "TXT"] {
+        let p = audio.with_extension(ext);
+        if p == audio {
+            continue;
         }
-    } else {
-        None
-    };
-    if parsed.is_none() {
-        let custom = custom_lyrics_path(uri);
-        if let Ok(bytes) = fs::read(&custom) {
-            let decoded = mystify_audio::text::decode(&bytes);
-            let timed = decoded.contains('[') && decoded.contains(':');
-            parsed = crate::lyrics::parse_lrc(timed, decoded.as_bytes());
+        if let Ok(m) = fs::metadata(&p) {
+            if m.is_file() {
+                return m.modified().ok();
+            }
         }
     }
+    None
+}
+
+/// Loads raw editable lyric lines from the active custom or sidecar file for `uri`,
+/// preserving both stamped and unstamped lines verbatim.
+pub fn load_local_lyrics_editor_lines(uri: &str) -> Option<Vec<(Option<u64>, String)>> {
+    let file = file_for_uri(uri);
+    let path = file.as_ref().map(|f| f.path.as_path());
+    let custom = custom_lyrics_path(uri);
+    let custom_bytes = fs::read(&custom).ok();
+    let custom_mod = fs::metadata(&custom).and_then(|m| m.modified()).ok();
+    let sidecar = path.and_then(lyric_sidecar);
+    let sidecar_mod = path.and_then(sidecar_mtime);
+
+    let prefer_custom = match (&custom_bytes, &sidecar) {
+        (Some(_), None) => true,
+        (None, Some(_)) => false,
+        (Some(_), Some(_)) => match (custom_mod, sidecar_mod) {
+            (Some(c), Some(s)) => c >= s,
+            (Some(_), None) => true,
+            _ => false,
+        },
+        (None, None) => return None,
+    };
+
+    let raw = if prefer_custom {
+        mystify_audio::text::decode(custom_bytes.as_deref()?)
+    } else {
+        let (_, bytes) = sidecar?;
+        mystify_audio::text::decode(&bytes)
+    };
+    let parsed = parse_lrc_editor_lines(&raw);
+    (!parsed.is_empty()).then_some(parsed)
+}
+
+fn load_local_lyrics_inner(custom: &Path, path: Option<&Path>) -> Option<crate::lyrics::Lyrics> {
+    let sidecar = path.and_then(lyric_sidecar);
+    let sidecar_mod = path.and_then(sidecar_mtime);
+    let custom_bytes = fs::read(custom).ok();
+    let custom_mod = fs::metadata(custom).and_then(|m| m.modified()).ok();
+
+    let parse_sidecar = || {
+        sidecar
+            .as_ref()
+            .and_then(|(timed, bytes)| crate::lyrics::parse_lrc(*timed, bytes))
+    };
+    let parse_custom = || {
+        custom_bytes.as_ref().and_then(|bytes| {
+            let decoded = mystify_audio::text::decode(bytes);
+            let timed = decoded.contains('[') && decoded.contains(':');
+            crate::lyrics::parse_lrc(timed, decoded.as_bytes())
+        })
+    };
+
+    let custom_newer = match (&custom_bytes, &sidecar) {
+        (Some(_), None) => true,
+        (None, Some(_)) => false,
+        (Some(_), Some(_)) => match (custom_mod, sidecar_mod) {
+            (Some(c), Some(s)) => c >= s,
+            (Some(_), None) => true,
+            _ => false,
+        },
+        (None, None) => false,
+    };
+
+    let mut parsed = if custom_newer {
+        parse_custom().or_else(parse_sidecar)
+    } else {
+        parse_sidecar().or_else(parse_custom)
+    };
     if parsed.is_none() {
         if let Some(path) = path {
             if let Some(text) = mystify_audio::local::probe_embedded_lyrics(path) {
@@ -914,6 +1028,15 @@ pub fn load_local_lyrics_with_file(uri: &str, file: Option<&LocalFile>) -> Optio
         l.provider_display_name = Some("Local file".into());
         l
     })
+}
+
+/// Loads local lyrics for a `spotify:local:` URI using an already-resolved
+/// [`LocalFile`] (avoiding duplicate registry lookups): checks both sibling
+/// `.lrc`/`.txt`/`.xml` and custom saved `.lrc` in Mystify's data folder
+/// (preferring whichever was modified more recently), then embedded audio tags.
+pub fn load_local_lyrics_with_file(uri: &str, file: Option<&LocalFile>) -> Option<crate::lyrics::Lyrics> {
+    let custom = custom_lyrics_path(uri);
+    load_local_lyrics_inner(&custom, file.map(|f| f.path.as_path()))
 }
 
 /// Loads local lyrics for a `spotify:local:` URI from a sibling `.lrc`/`.txt`/`.xml`
@@ -968,6 +1091,40 @@ mod tests {
         assert_eq!(lrc, "[00:12.34] First line\n[01:15.05] Second line\nUntimed note\n");
         let parsed = parse_lrc_editor_lines(&format!("[ar:Artist]\n{lrc}"));
         assert_eq!(parsed, sample);
+    }
+
+    #[test]
+    fn parse_lrc_editor_lines_supports_colon_and_multi_timestamps() {
+        let raw = "[ti:Test]\n[00:10:25] Colon stamp\n[00:05.00][01:02.500] Chorus\n[00:20] Bare stamp\n";
+        let parsed = parse_lrc_editor_lines(raw);
+        assert_eq!(
+            parsed,
+            vec![
+                (Some(5_000), "Chorus".to_owned()),
+                (Some(10_250), "Colon stamp".to_owned()),
+                (Some(20_000), "Bare stamp".to_owned()),
+                (Some(62_500), "Chorus".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn save_local_lyrics_roundtrips_and_beats_older_txt() {
+        let dir = std::env::temp_dir().join(format!("mystify-local-save-lrc-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let audio = dir.join("song.wav");
+        fs::write(&audio, b"").unwrap();
+        fs::write(audio.with_extension("txt"), b"old plain line").unwrap();
+        let custom = dir.join("custom.lrc");
+        let lrc = "[00:03.50] Stamped one\n[00:07.25] Stamped two\n";
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        fs::write(&custom, lrc).unwrap();
+        let loaded = load_local_lyrics_inner(&custom, Some(&audio)).unwrap();
+        assert_ne!(loaded.sync_type, "UNSYNCED");
+        assert_eq!(loaded.lines.len(), 2);
+        assert_eq!(loaded.lines[0].start_ms, 3_500);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -1692,5 +1692,8 @@
   "Liked heart color": "お気に入りハートの色",
   "Pink/Red": "ピンク/レッド",
   "Accent": "アクセント",
-  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "白は再生と音量のアイコンに合います。お気に入りにしていない曲のハートは輪郭のままです。"
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "白は再生と音量のアイコンに合います。お気に入りにしていない曲のハートは輪郭のままです。",
+  "Hide volume percentage": "音量のパーセント表示を隠す",
+  "Hide playback source in full screen": "全画面表示で再生元を隠す",
+  "Full screen button in player bar": "プレーヤーバーに全画面ボタンを表示"
 }

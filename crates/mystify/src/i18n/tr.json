@@ -1692,5 +1692,8 @@
   "Liked heart color": "Beğenilen kalp rengi",
   "Pink/Red": "Pembe/Kırmızı",
   "Accent": "Vurgu",
-  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Beyaz, oynatma ve ses simgeleriyle uyumludur. Beğenmediğiniz bir şarkının kalbi yalnızca dış çizgi olarak kalır."
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Beyaz, oynatma ve ses simgeleriyle uyumludur. Beğenmediğiniz bir şarkının kalbi yalnızca dış çizgi olarak kalır.",
+  "Hide volume percentage": "Ses yüzdesini gizle",
+  "Hide playback source in full screen": "Tam ekranda çalma kaynağını gizle",
+  "Full screen button in player bar": "Oynatıcı çubuğunda tam ekran düğmesi"
 }

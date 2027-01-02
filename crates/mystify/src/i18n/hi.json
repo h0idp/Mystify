@@ -1692,5 +1692,8 @@
   "Liked heart color": "पसंद किए गए दिल का रंग",
   "Pink/Red": "गुलाबी/लाल",
   "Accent": "एक्सेंट",
-  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "सफ़ेद रंग प्लेबैक और वॉल्यूम आइकन से मेल खाता है। जिस गाने को आपने पसंद नहीं किया, उसका दिल केवल रूपरेखा रहता है।"
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "सफ़ेद रंग प्लेबैक और वॉल्यूम आइकन से मेल खाता है। जिस गाने को आपने पसंद नहीं किया, उसका दिल केवल रूपरेखा रहता है।",
+  "Hide volume percentage": "वॉल्यूम प्रतिशत छिपाएँ",
+  "Hide playback source in full screen": "फ़ुल स्क्रीन में प्लेबैक स्रोत छिपाएँ",
+  "Full screen button in player bar": "प्लेयर बार में फ़ुल स्क्रीन बटन"
 }

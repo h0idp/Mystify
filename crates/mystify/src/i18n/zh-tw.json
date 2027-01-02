@@ -1692,5 +1692,8 @@
   "Liked heart color": "喜歡的愛心顏色",
   "Pink/Red": "粉紅/紅色",
   "Accent": "強調色",
-  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "白色與播放和音量圖示一致。未喜歡的歌曲，其愛心仍為輪廓。"
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "白色與播放和音量圖示一致。未喜歡的歌曲，其愛心仍為輪廓。",
+  "Hide volume percentage": "隱藏音量百分比",
+  "Hide playback source in full screen": "在全螢幕中隱藏播放來源",
+  "Full screen button in player bar": "播放器列中的全螢幕按鈕"
 }

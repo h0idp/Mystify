@@ -96,6 +96,23 @@ impl Selection {
         if uri.is_empty() {
             uri = text(&c["track"]["uri"]);
         }
+        let mut queue = Vec::new();
+        if (context.starts_with("spotify:list:jam-list:") || route(context).is_none())
+            && !uri.is_empty()
+        {
+            if let Some(pages) = c["context"]["pages"].as_array() {
+                let all: Vec<&str> = pages
+                    .iter()
+                    .filter_map(|p| p["tracks"].as_array())
+                    .flatten()
+                    .map(|t| text(&t["uri"]))
+                    .filter(|u| item(u))
+                    .collect();
+                if let Some(pos) = all.iter().position(|u| *u == uri) {
+                    queue.extend(all[pos + 1..].iter().map(|&u| u.to_owned()));
+                }
+            }
+        }
         Self {
             context: context.into(),
             uri: uri.into(),
@@ -104,7 +121,7 @@ impl Selection {
             position: opts["seek_to"].as_u64().unwrap_or_default(),
             paused: opts["initially_paused"].as_bool().unwrap_or(false),
             options: opts["player_options_override"].clone(),
-            ..Default::default()
+            queue,
         }
     }
 
@@ -306,9 +323,13 @@ impl Selection {
     }
 }
 
-/// What was queued by hand in a `set_queue` command.
-fn queued(c: &Value) -> Vec<String> {
-    let by_hand = |t: &&Value| t["provider"] == "queue" || t["metadata"]["is_queued"] == "true";
+/// What was queued in a `set_queue` command. For normal contexts, only
+/// hand-queued tracks are stored separately; for Spotify Jam lists, all
+/// upcoming playable tracks are preserved so guests stay synced with the host.
+fn queued(c: &Value, is_jam: bool) -> Vec<String> {
+    let by_hand = |t: &&Value| {
+        is_jam || t["provider"] == "queue" || t["metadata"]["is_queued"] == "true"
+    };
     let tracks = c["next_tracks"].as_array().into_iter().flatten();
     tracks.filter(by_hand).map(|t| text(&t["uri"]).to_owned()).filter(|uri| item(uri)).collect()
 }
@@ -425,7 +446,8 @@ pub(super) async fn apply(
         // The phone sends the whole list after moving or removing something in it. Only what was
         // queued by hand is a list of its own here; the rest follows from what plays.
         "set_queue" => {
-            let uris: Vec<String> = queued(c);
+            let is_jam = s.context_uri.starts_with("spotify:list:jam-list:");
+            let uris: Vec<String> = queued(c, is_jam);
             let tracks = if uris.is_empty() { vec![] } else { load_tracks(&jobs.api, &uris).await };
             if tracks.is_empty() && !uris.is_empty() {
                 return None;
@@ -472,8 +494,8 @@ mod tests {
             {"uri": "spotify:delimiter", "provider": "queue"},
             {"uri": c, "provider": "context"},
         ]});
-        assert_eq!(queued(&sent), [b, a]);
-        assert!(queued(&json!({"endpoint": "set_queue"})).is_empty());
+        assert_eq!(queued(&sent, false), [b, a]);
+        assert!(queued(&json!({"endpoint": "set_queue"}), false).is_empty());
     }
 
     #[test]
@@ -704,5 +726,36 @@ mod tests {
         });
         let sel = Selection::play(&cmd);
         assert_eq!(sel.uri, URI);
+    }
+
+    #[test]
+    fn jam_context_keeps_upcoming_tracks_and_set_queue_entries() {
+        let [t0, t1, t2] = [
+            "3FZoov0ORtnr8TznSNI1y2",
+            "3zOYmiNOuyDL0ClxJcEJ0T",
+            "7ouMYWpwJ422jRcDASZB7P",
+        ]
+        .map(|id| format!("spotify:track:{id}"));
+        let cmd = json!({
+            "context": {
+                "uri": "spotify:list:jam-list:abc123",
+                "pages": [{
+                    "tracks": [{ "uri": t0 }, { "uri": t1 }, { "uri": t2 }]
+                }]
+            },
+            "options": { "skip_to": { "track_uri": t0 } }
+        });
+        let sel = Selection::play(&cmd);
+        assert_eq!(sel.uri, t0);
+        assert_eq!(sel.queue, vec![t1.clone(), t2.clone()]);
+
+        let queue_cmd = json!({
+            "next_tracks": [
+                { "uri": t1, "provider": "context" },
+                { "uri": t2, "provider": "queue" }
+            ]
+        });
+        assert_eq!(queued(&queue_cmd, false), vec![t2.clone()]);
+        assert_eq!(queued(&queue_cmd, true), vec![t1, t2]);
     }
 }

@@ -26,14 +26,27 @@ fn format_stamp(ms: Option<u64>) -> String {
 }
 
 impl Desk {
+    fn apply_saved_local_lyrics(&mut self, uri: &str, lrc: &str) {
+        let route = Route::Lyrics(uri.to_owned());
+        let timed = lrc.contains('[') && lrc.contains(':');
+        if let Some(mut parsed) = lyrics::parse_lrc(timed, lrc.as_bytes()) {
+            parsed.provider_display_name = Some("Local file".into());
+            self.pages.insert(route.clone(), Arc::new(Page::Lyrics(parsed)));
+            self.errors.remove(&route);
+        }
+        self.reload(route);
+    }
+
     pub fn open_local_lyrics_editor(&mut self, song: &Track, existing: Option<&lyrics::Lyrics>) {
-        let mut lines = Vec::new();
-        if let Some(l) = existing {
-            let synced = l.sync_type != "UNSYNCED";
-            for line in &l.lines {
-                let words = line.words.trim();
-                if !words.is_empty() {
-                    lines.push((synced.then_some(line.start_ms), words.to_owned()));
+        let mut lines = local_files::load_local_lyrics_editor_lines(&song.uri).unwrap_or_default();
+        if lines.is_empty() {
+            if let Some(l) = existing {
+                let synced = l.sync_type != "UNSYNCED";
+                for line in &l.lines {
+                    let words = line.words.trim();
+                    if !words.is_empty() {
+                        lines.push((synced.then_some(line.start_ms), words.to_owned()));
+                    }
                 }
             }
         }
@@ -71,7 +84,7 @@ impl Desk {
         let lrc = local_files::format_lrc(&parsed);
         match local_files::save_local_lyrics(&song.uri, &lrc) {
             Ok(_) => {
-                self.reload(Route::Lyrics(song.uri.clone()));
+                self.apply_saved_local_lyrics(&song.uri, &lrc);
                 ctx.toast(Some(Icon::Check), tr("Local lyrics saved"));
             }
             Err(_) => {
@@ -170,6 +183,9 @@ impl Desk {
                                 let text = local_files::decode_lyrics_bytes(&bytes);
                                 let parsed = local_files::parse_lrc_editor_lines(&text);
                                 if !parsed.is_empty() {
+                                    if parsed.iter().any(|(s, _)| s.is_some()) {
+                                        ed.tab = 1;
+                                    }
                                     ed.lines = parsed;
                                     ed.selected = 0;
                                     ui.ctx.toast(Some(Icon::Check), tr("Lyrics loaded from file"));
@@ -338,7 +354,7 @@ impl Desk {
             } else {
                 match local_files::save_local_lyrics(&ed.uri, &lrc) {
                     Ok(_) => {
-                        self.reload(Route::Lyrics(ed.uri.clone()));
+                        self.apply_saved_local_lyrics(&ed.uri, &lrc);
                         ctx.toast(Some(Icon::Check), tr("Local lyrics saved"));
                         return;
                     }

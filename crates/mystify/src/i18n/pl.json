@@ -1692,5 +1692,8 @@
   "Liked heart color": "Kolor serca polubionych",
   "Pink/Red": "Różowy/Czerwony",
   "Accent": "Akcent",
-  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Biały pasuje do ikon odtwarzania i głośności. Serce utworu, którego nie polubiłeś, pozostaje konturem."
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Biały pasuje do ikon odtwarzania i głośności. Serce utworu, którego nie polubiłeś, pozostaje konturem.",
+  "Hide volume percentage": "Ukryj procent głośności",
+  "Hide playback source in full screen": "Ukryj źródło odtwarzania na pełnym ekranie",
+  "Full screen button in player bar": "Przycisk pełnego ekranu na pasku odtwarzacza"
 }

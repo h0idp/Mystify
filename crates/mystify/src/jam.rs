@@ -113,6 +113,18 @@ impl Desk {
 
     // ---- Event handlers called from session/events.rs ----
 
+    /// Keeps the background player engine aware when this client is a Jam guest
+    /// so it does not auto-advance into unrelated local tracks or autoplay.
+    pub(crate) fn sync_jam_guest(&self) {
+        let is_guest = self
+            .v
+            .jam
+            .session
+            .as_ref()
+            .is_some_and(|s| !s.is_session_owner);
+        self.player.send(PlayerCommand::SetJamGuest(is_guest));
+    }
+
     pub(crate) fn on_jam_push(&mut self, ctx: &mut Context, update: JamUpdate) {
         if update.reason.is_session_ended() {
             let kicked = update.reason == JamUpdateReason::YouWereKicked;
@@ -122,6 +134,7 @@ impl Desk {
             self.v.jam.invite_url = None;
             self.v.jam.started_locally = false;
             self.v.jam.busy = false;
+            self.sync_jam_guest();
             if had_session {
                 if kicked {
                     ctx.toast(Some(Icon::Info), tr("You were removed from the Jam"));
@@ -152,6 +165,7 @@ impl Desk {
                 self.v.jam.preview = None;
                 self.v.jam.error = None;
             }
+            self.sync_jam_guest();
             ctx.request_repaint();
         }
     }
@@ -172,6 +186,7 @@ impl Desk {
                     self.v.jam.started_locally = false;
                 }
             }
+            self.sync_jam_guest();
             ctx.request_repaint();
         }
     }
@@ -190,6 +205,7 @@ impl Desk {
                 self.v.jam.preview = None;
                 self.v.jam.error = None;
                 self.v.jam.join_box_open = false;
+                self.sync_jam_guest();
                 ctx.toast(Some(Icon::Check), tr("Jam started"));
             }
             Err((_premium, msg)) => {
@@ -234,6 +250,7 @@ impl Desk {
                 self.v.jam.join_box_open = false;
                 self.v.jam.error = None;
                 self.v.jam.started_locally = false;
+                self.sync_jam_guest();
                 if outcome.fell_back_to_control {
                     ctx.toast(
                         Some(Icon::Info),
@@ -260,6 +277,7 @@ impl Desk {
                 self.v.jam.invite_url = None;
                 self.v.jam.started_locally = false;
                 self.v.jam.error = None;
+                self.sync_jam_guest();
                 ctx.toast(Some(Icon::Check), tr("Jam ended"));
             }
             Err(msg) => {
@@ -278,6 +296,7 @@ impl Desk {
                 self.v.jam.invite_url = None;
                 self.v.jam.started_locally = false;
                 self.v.jam.error = None;
+                self.sync_jam_guest();
                 ctx.toast(Some(Icon::Check), tr("Left Jam"));
             }
             Err(msg) => {

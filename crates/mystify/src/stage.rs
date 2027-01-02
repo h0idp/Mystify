@@ -708,7 +708,11 @@ impl Desk {
                 self.close_stage();
             }
             let (label, uri) = (self.audio.context_label.clone(), self.audio.context_uri.clone());
-            if !label.is_empty() && link_text_ex(ui, "from", sub(a, 48., 0., a.width() - 96., 40.), &self.source_line(), 14., Weight::Medium, MUTED).0 && !uri.is_empty() {
+            if !self.extra.hide_stage_context
+                && !label.is_empty()
+                && link_text_ex(ui, "from", sub(a, 48., 0., a.width() - 96., 40.), &self.source_line(), 14., Weight::Medium, MUTED).0
+                && !uri.is_empty()
+            {
                 self.v.expanded = false;
                 self.v.stage.eq_open = false;
                 self.open(ui.ctx, &uri)

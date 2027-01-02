@@ -344,6 +344,9 @@ pub enum PlayerCommand {
     CycleRepeat,
     SetRepeat(RepeatMode),
     SetAutoAdvance(bool),
+    /// Marks whether this client is joined as a guest in another user's Spotify Jam.
+    /// Guests suppress local autoplay and unrelated context auto-advance at track end.
+    SetJamGuest(bool),
     /// How songs without a mix of their own follow each other: without a pause, or faded over
     /// this long.
     SetTransitions { gapless: bool, crossfade_ms: u64 },

@@ -739,7 +739,14 @@ impl Desk {
             });
             self.v.page_targets = self.v.right_targets.len();
         } else {
-            self.content(ctx, page, (1. - expand * 2.).max(0.), (inset, bar_h + gap + 20.), (44., 72.), lang_alpha, lang_slide);
+            let content_body = if finder {
+                Rect { min: vec2(page.left(), field.bottom()), max: page.max }
+            } else {
+                page
+            };
+            let top_inset = if finder { 16. } else { inset };
+            let top_fade = if finder { 24. } else { 44. };
+            self.content(ctx, content_body, (1. - expand * 2.).max(0.), (top_inset, bar_h + gap + 20.), (top_fade, 72.), lang_alpha, lang_slide);
             self.v.page_targets = self.v.right_targets.len();
         }
         if auto_hide {

@@ -1692,5 +1692,8 @@
   "Liked heart color": "لون قلب الإعجاب",
   "Pink/Red": "وردي/أحمر",
   "Accent": "اللون المميز",
-  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "الأبيض يطابق أيقونات التشغيل ومستوى الصوت. يبقى قلب الأغنية التي لم تعجبك مجرد مخطط."
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "الأبيض يطابق أيقونات التشغيل ومستوى الصوت. يبقى قلب الأغنية التي لم تعجبك مجرد مخطط.",
+  "Hide volume percentage": "إخفاء نسبة مستوى الصوت",
+  "Hide playback source in full screen": "إخفاء مصدر التشغيل في وضع ملء الشاشة",
+  "Full screen button in player bar": "زر ملء الشاشة في شريط المشغل"
 }

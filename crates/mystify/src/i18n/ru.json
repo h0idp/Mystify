@@ -1692,5 +1692,8 @@
   "Liked heart color": "Цвет сердечка понравившихся",
   "Pink/Red": "Розовый/Красный",
   "Accent": "Акцент",
-  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Белый сочетается со значками воспроизведения и громкости. Сердечко песни, которая вам не понравилась, остаётся контуром."
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Белый сочетается со значками воспроизведения и громкости. Сердечко песни, которая вам не понравилась, остаётся контуром.",
+  "Hide volume percentage": "Скрыть процент громкости",
+  "Hide playback source in full screen": "Скрывать источник воспроизведения в полном экране",
+  "Full screen button in player bar": "Кнопка полного экрана в панели плеера"
 }

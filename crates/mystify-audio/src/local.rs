@@ -600,7 +600,6 @@ fn embedded_cover_path_allowed(path: &Path) -> bool {
     if !path.is_absolute()
         || text.len() > 32_768
         || text.starts_with("//")
-        || text.starts_with("\\\\")
         || text.contains(['\0', '\n', '\r'])
         || path.components().any(|part| part == Component::ParentDir)
     {
@@ -609,23 +608,29 @@ fn embedded_cover_path_allowed(path: &Path) -> bool {
     #[cfg(windows)]
     {
         use std::path::Prefix;
-        matches!(path.components().next(),
-            Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::Disk(_)))
-            && !text.as_bytes().get(2..).is_some_and(|rest| rest.contains(&b':'))
+        match path.components().next() {
+            Some(Component::Prefix(prefix)) => match prefix.kind() {
+                Prefix::Disk(_) => {
+                    !text.starts_with("\\\\")
+                        && !text.as_bytes().get(2..).is_some_and(|rest| rest.contains(&b':'))
+                }
+                Prefix::VerbatimDisk(_) => {
+                    !text.as_bytes().get(6..).is_some_and(|rest| rest.contains(&b':'))
+                }
+                _ => false,
+            },
+            _ => false,
+        }
     }
     #[cfg(not(windows))]
     {
-        !text.contains(':')
+        !text.starts_with("\\\\") && !text.contains(':')
     }
 }
 
 fn is_plain_cover_entry(metadata: &std::fs::Metadata, file: bool) -> bool {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        if metadata.file_attributes() & 0x400 != 0 {
-            return false;
-        }
+    if metadata.file_type().is_symlink() {
+        return false;
     }
     if file { metadata.is_file() } else { metadata.is_dir() }
 }

@@ -1692,5 +1692,8 @@
   "Liked heart color": "Cor do coração das curtidas",
   "Pink/Red": "Rosa/Vermelho",
   "Accent": "Destaque",
-  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "O branco combina com os ícones de reprodução e volume. O coração de uma música que você não curtiu continua sendo um contorno."
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "O branco combina com os ícones de reprodução e volume. O coração de uma música que você não curtiu continua sendo um contorno.",
+  "Hide volume percentage": "Ocultar percentagem de volume",
+  "Hide playback source in full screen": "Ocultar origem de reprodução em ecrã inteiro",
+  "Full screen button in player bar": "Botão de ecrã inteiro na barra do leitor"
 }

@@ -1692,5 +1692,8 @@
   "Liked heart color": "Warna hati lagu disukai",
   "Pink/Red": "Merah Muda/Merah",
   "Accent": "Aksen",
-  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Putih serasi dengan ikon pemutaran dan volume. Hati lagu yang belum kamu sukai tetap berupa garis luar."
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Putih serasi dengan ikon pemutaran dan volume. Hati lagu yang belum kamu sukai tetap berupa garis luar.",
+  "Hide volume percentage": "Sembunyikan persentase volume",
+  "Hide playback source in full screen": "Sembunyikan sumber pemutaran di layar penuh",
+  "Full screen button in player bar": "Tombol layar penuh di bilah pemutar"
 }

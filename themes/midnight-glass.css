@@ -35,6 +35,7 @@ const lights = {
 };
 const translations = {
     "en": ["Accent and glow", "Black background without glow", "Cover behind the glass (%)", "Panel corners (px)", "Compact spacing", "Frost", "Silver", "Iris", "Mint", "Album cover", "Midnight darkness (%)", "Large Mystify titles", "Picture disc in player"],
+    "cs": ["Akcent a záře", "Černé pozadí bez záře", "Obal za sklem (%)", "Rohy panelů (px)", "Kompaktní rozestupy", "Ledová modř", "Stříbrná", "Kosatec", "Máta", "Obal alba", "Tmavost Midnight (%)", "Velké nadpisy Mystify", "Obrázkový disk v přehrávači"],
     "tr": ["Vurgu ve parlama", "Parlamasız siyah arka plan", "Cam arkasındaki kapak (%)", "Panel köşeleri (px)", "Sık görünüm", "Buz mavisi", "Gümüş", "Mor", "Nane yeşili", "Albüm kapağı", "Midnight koyuluğu (%)", "Büyük Mystify başlıkları", "Oynatıcıda resimli plak"],
     "de": ["Akzent und Schimmer", "Schwarzer Hintergrund ohne Schimmer", "Cover hinter dem Glas (%)", "Paneelecken (px)", "Kompakte Abstände", "Eisblau", "Silber", "Violett", "Minze", "Albumcover", "Midnight-Dunkelheit (%)", "Große Mystify-Titel", "Bildplatte im Player"],
     "es": ["Acento y brillo", "Fondo negro sin brillo", "Portada tras el cristal (%)", "Esquinas del panel (px)", "Espaciado compacto", "Azul hielo", "Plata", "Violeta", "Menta", "Portada del álbum", "Oscuridad de Midnight (%)", "Títulos grandes de Mystify", "Disco ilustrado en el reproductor"],

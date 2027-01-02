@@ -739,6 +739,7 @@ impl Desk {
         ui.space(SIDE * 2.);
         let a = row(ui, 56.);
         self.v.head_actions = a;
+        self.v.head_actions_end = 0.;
         self.actions(ui, a, h, order);
         ui.space(12.)
     }

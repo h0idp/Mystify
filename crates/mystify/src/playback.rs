@@ -561,7 +561,7 @@ impl Desk {
         if a.width() <= 60. {
             return;
         }
-        let label_width = 36.;
+        let label_width = if self.extra.hide_volume_percent { 0. } else { 36. };
         let b = sub(a, 36., 1., (a.width() - 36. - label_width).max(24.), 32.);
         let (changed, held, released) = ui
             .in_rect("volume", b, |ui| {
@@ -596,8 +596,10 @@ impl Desk {
         } else if released {
             self.release_volume(remote, v, ui.ctx.time);
         }
-        let label = sub(a, a.width() - label_width, 1., label_width, 32.);
-        center(ui, label, &display::volume_label(v), 12., Weight::Medium, text_color());
+        if !self.extra.hide_volume_percent {
+            let label = sub(a, a.width() - label_width, 1., label_width, 32.);
+            center(ui, label, &display::volume_label(v), 12., Weight::Medium, text_color());
+        }
     }
     /// Opens the big player, or closes it.
     pub fn expand_player(&mut self) {
@@ -1027,9 +1029,11 @@ impl Desk {
         }
         if small {
             let volume = (w * 0.26).clamp(108., 156.);
-            let mid = w - volume - 74.;
-            self.track_line(ui, sub(a, x, 12., mid - x - 64., 48.), 14.5);
-            self.steps(ui, vec2(a.left() + mid, a.top() + 34.));
+            let show_modes = w >= 540. && self.audio.context_uri != mystify_core::dj::URI;
+            let mid = if show_modes { w - volume - 108. } else { w - volume - 74. };
+            let title_right = if show_modes { mid - 96. } else { mid - 64. };
+            self.track_line(ui, sub(a, x, 12., (title_right - x).max(60.), 48.), 14.5);
+            self.steps(ui, vec2(a.left() + mid, a.top() + 34.), show_modes);
             self.volume(ui, sub(a, w - volume - 10., 17., volume, 34.));
             let shown = self.visible_bar_tools(w, true).len();
             let buttons_w = (shown + 1) as f32 * 34. + 10.;
@@ -1312,8 +1316,17 @@ impl Desk {
         }
     }
 
-    fn steps(&mut self, ui: &mut Ui, mid: Vec2) {
+    fn steps(&mut self, ui: &mut Ui, mid: Vec2, show_modes: bool) {
         let busy = self.audio.audio_loading || self.v.pending_play.is_some();
+        if show_modes
+            && self.shuffle_button(
+                ui,
+                "compact-shuffle",
+                Rect::from_center_size(mid - vec2(74., 0.), vec2(30., 30.)),
+            )
+        {
+            self.toggle_shuffle_active();
+        }
         if icon(ui, "prev", Rect::from_center_size(mid - vec2(40., 0.), vec2(34., 34.)), Icon::Backward, tr("Previous"), false) {
             self.skip(-1)
         }
@@ -1322,6 +1335,23 @@ impl Desk {
         }
         if self.next_button(ui, "next", Rect::from_center_size(mid + vec2(40., 0.), vec2(34., 34.)), Icon::Forward) {
             self.skip(1)
+        }
+        if show_modes {
+            let (repeat, repeats) = match self.audio.repeat {
+                RepeatMode::Off => (Icon::Repeat, tr("Repeat is off")),
+                RepeatMode::Context => (Icon::Repeat, tr("Repeating all")),
+                RepeatMode::Track => (Icon::RepeatOne, tr("Repeating this song")),
+            };
+            if icon(
+                ui,
+                "compact-repeat",
+                Rect::from_center_size(mid + vec2(74., 0.), vec2(30., 30.)),
+                repeat,
+                repeats,
+                self.audio.repeat != RepeatMode::Off,
+            ) {
+                self.cycle_repeat_active();
+            }
         }
     }
     /// Opens `pane` in the inspector, or closes it when it is open already.
@@ -1412,6 +1442,9 @@ impl Desk {
             use BarTool::*;
             for tool in [Shuffle, Repeat, Like, Song, Lyrics, Queue, Details, Friends, Devices, Output, Pitch, Canvas, Mini, Full] {
                 if width >= COMPACT_BAR && matches!(tool, Shuffle | Repeat | Like) {
+                    continue;
+                }
+                if width >= 540. && self.audio.context_uri != mystify_core::dj::URI && matches!(tool, Shuffle | Repeat) {
                     continue;
                 }
                 if !self.bar_tool_allowed(tool) || (!expanded && visible.contains(&tool)) || !self.tool_enabled(tool) {

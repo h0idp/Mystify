@@ -1854,5 +1854,12 @@
   "Dec": "Pro",
   "Could not read local listening history.": "Místní historii poslechu se nepodařilo načíst.",
   "Could not delete listening history on disk. Try clearing it again.": "Historii poslechu na disku se nepodařilo smazat. Zkus ji vymazat znovu.",
-  "Could not save local listening history.": "Místní historii poslechu se nepodařilo uložit."
+  "Could not save local listening history.": "Místní historii poslechu se nepodařilo uložit.",
+  "Liked heart color": "Barva srdíčka oblíbených skladeb",
+  "Pink/Red": "Růžová/červená",
+  "Accent": "Akcent",
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Bílá ladí s ikonami přehrávání a hlasitosti. Srdíčko skladby, kterou nemáte v oblíbených, zůstane jen obrysem.",
+  "Hide volume percentage": "Skrýt procento hlasitosti",
+  "Hide playback source in full screen": "Skrýt zdroj přehrávání na celé obrazovce",
+  "Full screen button in player bar": "Tlačítko celé obrazovky v liště přehrávače"
 }

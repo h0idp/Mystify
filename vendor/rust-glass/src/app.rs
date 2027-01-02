@@ -1572,13 +1572,10 @@ impl<A: App> ApplicationHandler<HostEvent> for Host<A> {
                             let _ = inner_size_writer.request_inner_size(target);
                             live.settled_size = target;
                         }
-                        if dragging {
-                            // Let the OS finish the drag cleanly; only clamp after drop if needed.
-                            live.needs_clamp = true;
-                        }
+                        live.needs_clamp = true;
                     }
                     live.settled_scale = new_scale;
-                    if !dragging && !same_mon {
+                    if !dragging && !same_mon && !cfg!(windows) {
                         live.settled_monitor = dest_mon;
                     }
                     live.pending_monitor = None;
@@ -1598,9 +1595,10 @@ impl<A: App> ApplicationHandler<HostEvent> for Host<A> {
                             if live.window.is_maximized() && live.window.fullscreen().is_none() {
                                 refit_maximized_on_monitor(&live.window);
                             }
-                        } else if pointer_drag_active() {
-                            // Wait until the drag finishes (or WM_DPICHANGED handles it natively)
-                            // so we never fight the OS drag loop or ping-pong across the bezel.
+                        } else if pointer_drag_active() || cfg!(windows) {
+                            // Wait until the drag finishes (and let paired WM_DPICHANGED arrive
+                            // first when DragFullWindows = 0) so we never fight the OS drag loop
+                            // or double-resize / snap back across the bezel.
                             live.pending_monitor = mon;
                         } else {
                             apply_monitor_transition(live, mon, self.app.layout_min_size(self.options.min_size));
@@ -1980,10 +1978,10 @@ fn apply_monitor_transition(
     if target != cur {
         let _ = live.window.request_inner_size(target);
     }
-    // Only reposition if the window was actually resized or its title bar landed off-screen.
-    // Never yank a normal window back across monitor bezels after the user drops it.
+    // Only reposition if the window's title bar actually landed off-screen.
+    // Never yank a reachable window back across monitor bezels after a drop (including DragFullWindows = 0).
     if let Ok(pos) = live.window.outer_position() {
-        if target != cur || needs_offscreen_clamp(pos, target, mon_pos, mon_size, new_scale) {
+        if needs_offscreen_clamp(pos, target, mon_pos, mon_size, new_scale) {
             let new_pos = position_after_resize(pos, cur, target, mon_pos, mon_size, new_scale);
             if new_pos != pos {
                 live.window.set_outer_position(new_pos);

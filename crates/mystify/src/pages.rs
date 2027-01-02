@@ -700,13 +700,23 @@ impl Desk {
         let choices: &[PlaylistSort] = if liked { &LIKED_SORTS } else { &PLAYLIST_SORTS };
         let labels: Vec<&str> = choices.iter().map(|k| playlist_sort_label(*k, liked)).collect();
         let mut idx = choices.iter().position(|k| *k == current.key).unwrap_or(0);
-        let flat = css::spotify();
-        // There it stands at the end of the line of buttons above.
-        let a = if flat { self.v.head_actions } else { row(ui, 38.) };
-        self.v.head_actions = a;
-        let combo_w = if flat { 176. } else { (a.width() * 0.4).clamp(150., 240.) };
-        let combo = if flat { sub(a, a.width() - combo_w - 38., 11., combo_w, 34.) } else { sub(a, 0., 2., combo_w, 34.) };
-        let search_btn = if flat {
+        let want_flat = css::spotify();
+        let left_end = self.v.head_actions_end;
+        let inline_avail = self.v.head_actions.width() - left_end - 80.;
+        let inline = want_flat && inline_avail >= 132.;
+        // Place at the end of the button row when there is room; otherwise wrap below so
+        // the Search button never collides with Download or More options.
+        let a = if inline { self.v.head_actions } else { row(ui, 38.) };
+        if inline {
+            self.v.head_actions = a;
+        }
+        let combo_w = if inline {
+            inline_avail.clamp(132., 176.)
+        } else {
+            (a.width() * 0.4).clamp(150., 240.)
+        };
+        let combo = if inline { sub(a, a.width() - combo_w - 38., 11., combo_w, 34.) } else { sub(a, 0., 2., combo_w, 34.) };
+        let search_btn = if inline {
             rect(combo.left() - 38., combo.top() + 1., 32., 32.)
         } else {
             let after_dir = if current.key != PlaylistSort::Custom { 42. } else { 6. };
@@ -1081,6 +1091,7 @@ impl Desk {
         if icon(ui, "more", mid(x, side, side), Icon::Ellipsis, tr("More options"), false) {
             self.popup(ui.ctx, Menu::Details(uri.into(), name.into(), h.own))
         }
+        self.v.head_actions_end = x + side + 10.;
         if self.v.importing_local
             && !self.v.import_status.is_empty()
             && uri.starts_with("spotify:playlist:37i9dQZE")

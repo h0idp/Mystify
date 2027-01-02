@@ -1010,6 +1010,23 @@ impl Desk {
                     this.extra.hide_scrollbars ^= true;
                     this.save();
                 }
+                if this.setting_switch(ui, tr("Hide volume percentage"), this.extra.hide_volume_percent) {
+                    this.extra.hide_volume_percent ^= true;
+                    this.save();
+                }
+                if this.setting_switch(ui, tr("Hide playback source in full screen"), this.extra.hide_stage_context) {
+                    this.extra.hide_stage_context ^= true;
+                    this.save();
+                }
+                let full_btn = this.extra.bar_tools.contains(BarTool::Full);
+                if this.setting_switch(ui, tr("Full screen button in player bar"), full_btn) {
+                    if full_btn {
+                        this.extra.bar_tools.remove(BarTool::Full);
+                    } else {
+                        this.extra.bar_tools.add(BarTool::Full);
+                    }
+                    this.save();
+                }
                 if this.setting_switch(ui, tr("Canvas in Now Playing"), this.extra.canvas) {
                     this.extra.canvas ^= true;
                     this.save()
