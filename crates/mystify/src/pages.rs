@@ -2434,7 +2434,7 @@ impl Desk {
             }
             return;
         }
-        let c = if on { PINK.fade(0.86 + 0.14 * h) } else { muted_color().lerp(text_color(), h).fade(if listed { 1. } else { shown.max(h) }) };
+        let c = if on { liked_heart_color().fade(0.86 + 0.14 * h) } else { muted_color().lerp(text_color(), h).fade(if listed { 1. } else { shown.max(h) }) };
         let d = press(ui, &r);
         ui.painter().icon(a.center(), 17. + h - d * 2., if on { Icon::Heart } else { Icon::HeartOutline }, c);
         if listed {

@@ -1688,5 +1688,9 @@
   "“{name}” has stopped. Settings shows why.": "“{name}” durdu. Nedeni Ayarlar’da.",
   "← Skip   ↑ Play in full   → Like   Esc Stop": "← Geç   ↑ Tamamını çal   → Beğen   Esc Durdur",
   "Hide scrollbars": "Kaydırma çubuklarını gizle",
-  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "Spotify hesap ayarlarınızda Canvas’ın açık olmasını gerektirir (İçerik ve ekran → Canvas)."
+  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "Spotify hesap ayarlarınızda Canvas’ın açık olmasını gerektirir (İçerik ve ekran → Canvas).",
+  "Liked heart color": "Beğenilen kalp rengi",
+  "Pink/Red": "Pembe/Kırmızı",
+  "Accent": "Vurgu",
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Beyaz, oynatma ve ses simgeleriyle uyumludur. Beğenmediğiniz bir şarkının kalbi yalnızca dış çizgi olarak kalır."
 }

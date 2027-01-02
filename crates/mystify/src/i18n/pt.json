@@ -1688,5 +1688,9 @@
   "“{name}” has stopped. Settings shows why.": "“{name}” parou. O motivo está nas Configurações.",
   "← Skip   ↑ Play in full   → Like   Esc Stop": "← Pular   ↑ Tocar inteira   → Curtir   Esc Parar",
   "Hide scrollbars": "Ocultar barras de rolagem",
-  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "Requer que o Canvas esteja ativado nas configurações da sua conta Spotify (Conteúdo e exibição → Canvas)."
+  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "Requer que o Canvas esteja ativado nas configurações da sua conta Spotify (Conteúdo e exibição → Canvas).",
+  "Liked heart color": "Cor do coração das curtidas",
+  "Pink/Red": "Rosa/Vermelho",
+  "Accent": "Destaque",
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "O branco combina com os ícones de reprodução e volume. O coração de uma música que você não curtiu continua sendo um contorno."
 }

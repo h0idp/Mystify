@@ -1688,5 +1688,9 @@
   "“{name}” has stopped. Settings shows why.": "“{name}” रुक गया है। कारण सेटिंग में देखें।",
   "← Skip   ↑ Play in full   → Like   Esc Stop": "← छोड़ें   ↑ पूरा चलाएँ   → पसंद   Esc रोकें",
   "Hide scrollbars": "स्क्रॉलबार छिपाएँ",
-  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "इसके लिए आपकी Spotify खाता सेटिंग्स में Canvas चालू होना आवश्यक है (सामग्री और डिस्प्ले → Canvas)."
+  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "इसके लिए आपकी Spotify खाता सेटिंग्स में Canvas चालू होना आवश्यक है (सामग्री और डिस्प्ले → Canvas).",
+  "Liked heart color": "पसंद किए गए दिल का रंग",
+  "Pink/Red": "गुलाबी/लाल",
+  "Accent": "एक्सेंट",
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "सफ़ेद रंग प्लेबैक और वॉल्यूम आइकन से मेल खाता है। जिस गाने को आपने पसंद नहीं किया, उसका दिल केवल रूपरेखा रहता है।"
 }

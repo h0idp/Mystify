@@ -1283,6 +1283,9 @@ fn run_app() -> Result<(), String> {
             .and_then(|e| e.language)
             .unwrap_or_else(i18n::Language::detect),
     );
+    if let Some(e) = stored.as_ref() {
+        ui_kit::set_liked_heart(e.liked_heart);
+    }
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .max_blocking_threads(8)

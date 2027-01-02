@@ -1688,5 +1688,9 @@
   "“{name}” has stopped. Settings shows why.": "“{name}”已停止。原因见设置。",
   "← Skip   ↑ Play in full   → Like   Esc Stop": "← 跳过   ↑ 完整播放   → 喜欢   Esc 停止",
   "Hide scrollbars": "隐藏滚动条",
-  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "需要在 Spotify 账号设置中启用 Canvas（内容和显示 → Canvas）。"
+  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "需要在 Spotify 账号设置中启用 Canvas（内容和显示 → Canvas）。",
+  "Liked heart color": "喜欢的爱心颜色",
+  "Pink/Red": "粉色/红色",
+  "Accent": "强调色",
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "白色与播放和音量图标一致。未喜欢的歌曲，其爱心仍为轮廓。"
 }

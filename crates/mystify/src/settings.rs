@@ -937,6 +937,20 @@ impl Desk {
     }
 
     /// What the app looks like.
+    /// Which color fills the heart of a liked song.
+    fn liked_heart_setting(&mut self, ui: &mut Ui) {
+        let b = self.setting(ui, tr("Liked heart color"));
+        let labels = LikedHeart::ALL.map(|(_, label)| tr(label));
+        let mut idx = LikedHeart::ALL.iter().position(|(c, _)| *c == self.extra.liked_heart).unwrap_or(0);
+        if ui.in_rect("liked-heart-color", b, |ui| ui.add(Segmented::new(&mut idx, &labels).width(b.width()))).changed() {
+            self.extra.liked_heart = LikedHeart::ALL[idx].0;
+            set_liked_heart(self.extra.liked_heart);
+            self.save();
+            ui.ctx.request_repaint();
+        }
+        setting_hint(ui, tr("White matches the playback and volume icons. The heart of a song you have not liked stays an outline."));
+    }
+
     fn appearance_settings(&mut self, ui: &mut Ui) {
         self.settings_card(
             ui,
@@ -971,6 +985,7 @@ impl Desk {
                     this.theme_settings(ui);
                 }
                 this.background_settings(ui);
+                this.liked_heart_setting(ui);
                 ui.space(4.);
                 this.zoom_level(ui);
                 // The bar of the other version always reaches over the whole window.

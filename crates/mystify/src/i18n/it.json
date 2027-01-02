@@ -1688,5 +1688,9 @@
   "“{name}” has stopped. Settings shows why.": "“{name}” si è fermata. Il motivo è nelle Impostazioni.",
   "← Skip   ↑ Play in full   → Like   Esc Stop": "← Salta   ↑ Per intero   → Mi piace   Esc Ferma",
   "Hide scrollbars": "Nascondi barre di scorrimento",
-  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "Richiede che Canvas sia attivo nelle impostazioni del tuo account Spotify (Contenuti e visualizzazione → Canvas)."
+  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "Richiede che Canvas sia attivo nelle impostazioni del tuo account Spotify (Contenuti e visualizzazione → Canvas).",
+  "Liked heart color": "Colore del cuore dei brani piaciuti",
+  "Pink/Red": "Rosa/Rosso",
+  "Accent": "Accento",
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Il bianco si abbina alle icone di riproduzione e volume. Il cuore di un brano che non ti piace resta un contorno."
 }

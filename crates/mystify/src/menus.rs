@@ -967,8 +967,10 @@ fn menu_rows(ui: &mut Ui, entries: Vec<Entry>) -> Rows {
             let down = press(ui, &r);
             let item = b.shrink(down * 1.5);
             let danger = entry.danger;
-            let icon_color = if danger || entry.icon == Icon::Heart {
+            let icon_color = if danger {
                 PINK
+            } else if entry.icon == Icon::Heart {
+                liked_heart_color()
             } else {
                 MUTED.lerp(WHITE, hv)
             };

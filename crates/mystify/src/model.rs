@@ -1223,6 +1223,31 @@ impl DynamicThemeScope {
     ];
 }
 
+/// Color of the filled heart on a liked song. The outline of an unliked song never changes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LikedHeart {
+    /// The same white as the playback, volume and queue icons beside it.
+    White,
+    #[default]
+    PinkRed,
+    /// Follows the theme, including the accent taken from the cover art.
+    Accent,
+}
+
+impl LikedHeart {
+    pub const ALL: [(Self, &'static str); 3] = [(Self::White, "White"), (Self::PinkRed, "Pink/Red"), (Self::Accent, "Accent")];
+
+    /// `text_color()` rather than a fixed white, so the heart stays readable on light themes.
+    pub fn color(self) -> Color {
+        match self {
+            Self::White => text_color(),
+            Self::PinkRed => PINK,
+            Self::Accent => accent_color(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum VisualizerStyle {
@@ -1393,6 +1418,9 @@ pub struct Extras {
     /// Where dynamic cover-art theming applies (whole app or lyrics & full-screen only).
     #[serde(default)]
     pub dynamic_theme_scope: DynamicThemeScope,
+    /// Color of the heart on a liked song. Pink/Red unless the listener picks another.
+    #[serde(default)]
+    pub liked_heart: LikedHeart,
     /// Optional custom blur radius (in points, 0..=64) for Liquid Glass panels.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub glass_blur: Option<f32>,
@@ -2564,6 +2592,44 @@ pub fn recent_item_from_track(t: &Track) -> RecentItem {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_filled_heart_takes_the_color_the_listener_picked() {
+        // The track list, the player bar tool and the menu entry all read this one value,
+        // so picking White cannot leave a pink heart behind somewhere.
+        for (choice, _) in LikedHeart::ALL {
+            set_liked_heart(choice);
+            assert_eq!(liked_heart_color(), choice.color(), "{choice:?}");
+        }
+        set_liked_heart(LikedHeart::White);
+        assert_eq!(liked_heart_color(), text_color(), "White follows the theme's text color");
+        set_liked_heart(LikedHeart::PinkRed);
+        assert_eq!(liked_heart_color(), PINK);
+        set_liked_heart(LikedHeart::Accent);
+        assert_eq!(liked_heart_color(), accent_color());
+        set_liked_heart(LikedHeart::default());
+    }
+
+    #[test]
+    fn the_liked_heart_stays_pink_until_the_listener_picks_another_color() {
+        // Existing interface.json files have no key for this, so they must keep today's heart.
+        let old: Extras = serde_json::from_str("{}").expect("an empty file still loads");
+        assert_eq!(old.liked_heart, LikedHeart::PinkRed);
+        assert_eq!(LikedHeart::default(), LikedHeart::PinkRed);
+
+        for (choice, _) in LikedHeart::ALL {
+            let written = serde_json::to_string(&choice).expect("serializes");
+            let read: LikedHeart = serde_json::from_str(&written).expect("round-trips");
+            assert_eq!(read, choice, "{written} did not survive the round trip");
+        }
+        assert_eq!(serde_json::to_string(&LikedHeart::PinkRed).unwrap(), "\"pink-red\"");
+
+        let mut extra = Extras::default();
+        extra.liked_heart = LikedHeart::White;
+        let text = serde_json::to_string(&extra).expect("Extras serializes");
+        let back: Extras = serde_json::from_str(&text).expect("Extras round-trips");
+        assert_eq!(back.liked_heart, LikedHeart::White);
+    }
 
     #[test]
     fn column_headers_sort_reverse_and_return_to_the_original_order() {

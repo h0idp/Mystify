@@ -1688,5 +1688,9 @@
   "“{name}” has stopped. Settings shows why.": "「{name}」が停止しました。理由は設定で確認できます。",
   "← Skip   ↑ Play in full   → Like   Esc Stop": "← スキップ   ↑ 全曲再生   → いいね   Esc 終了",
   "Hide scrollbars": "スクロールバーを非表示",
-  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "Spotifyアカウント設定でCanvasを有効にする必要があります（コンテンツと表示 → Canvas）。"
+  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "Spotifyアカウント設定でCanvasを有効にする必要があります（コンテンツと表示 → Canvas）。",
+  "Liked heart color": "お気に入りハートの色",
+  "Pink/Red": "ピンク/レッド",
+  "Accent": "アクセント",
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "白は再生と音量のアイコンに合います。お気に入りにしていない曲のハートは輪郭のままです。"
 }

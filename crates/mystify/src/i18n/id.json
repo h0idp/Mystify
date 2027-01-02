@@ -1688,5 +1688,9 @@
   "“{name}” has stopped. Settings shows why.": "“{name}” berhenti. Alasannya ada di Pengaturan.",
   "← Skip   ↑ Play in full   → Like   Esc Stop": "← Lewati   ↑ Putar penuh   → Suka   Esc Berhenti",
   "Hide scrollbars": "Sembunyikan bilah gulir",
-  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "Memerlukan Canvas diaktifkan di pengaturan akun Spotify Anda (Konten dan tampilan → Canvas)."
+  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "Memerlukan Canvas diaktifkan di pengaturan akun Spotify Anda (Konten dan tampilan → Canvas).",
+  "Liked heart color": "Warna hati lagu disukai",
+  "Pink/Red": "Merah Muda/Merah",
+  "Accent": "Aksen",
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Putih serasi dengan ikon pemutaran dan volume. Hati lagu yang belum kamu sukai tetap berupa garis luar."
 }

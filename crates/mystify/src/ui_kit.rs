@@ -1,13 +1,29 @@
 use super::*;
 use rust_glass::paint::Painter;
 use std::{borrow::Cow, hash::Hash};
-use crate::model::BackgroundMotionStyle;
+use crate::model::{BackgroundMotionStyle, LikedHeart};
+use std::cell::Cell;
 pub const WHITE: Color = Color::hex(0xfaf9ff);
 pub const MUTED: Color = Color::hex(0xb9b7cb);
 pub const FAINT: Color = Color::hex(0x9896af);
 pub const ACCENT: Color = Color::hex(0xc0adff);
 pub const INK: Color = Color::hex(0x1b1033);
 pub const PINK: Color = Color::hex(0xff83ac);
+
+thread_local! {
+    /// What the listener picked for the filled heart of a liked song.
+    static LIKED_HEART: Cell<LikedHeart> = const { Cell::new(LikedHeart::PinkRed) };
+}
+
+pub fn set_liked_heart(choice: LikedHeart) {
+    LIKED_HEART.with(|c| c.set(choice));
+}
+
+/// The color of a filled heart. Every place that marks a song as liked uses this, so the
+/// player bar, the menu and the track lists cannot drift apart.
+pub fn liked_heart_color() -> Color {
+    LIKED_HEART.with(|c| c.get()).color()
+}
 pub const SPOTIFY_GREEN: Color = Color::hex(0x1ed760);
 pub const UV: Rect = rect(0., 0., 1., 1.);
 pub fn accent_color() -> Color {
@@ -740,7 +756,7 @@ pub fn icon_hover(ui: &mut Ui, key: impl Hash, a: Rect, i: Icon, label: &str, on
     if let Some(c) = theme.icon_color {
         muted = c;
     }
-    let c = if i == Icon::Heart { PINK } else { acc };
+    let c = if i == Icon::Heart { liked_heart_color() } else { acc };
     let mode = matches!(
         i,
         Icon::Shuffle

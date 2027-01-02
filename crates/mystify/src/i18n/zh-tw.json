@@ -1688,5 +1688,9 @@
   "“{name}” has stopped. Settings shows why.": "「{name}」已停止運作。可前往「設定」查看原因。",
   "← Skip   ↑ Play in full   → Like   Esc Stop": "← 跳過　↑ 完整播放　→ 按讚　Esc 停止",
   "Hide scrollbars": "隱藏捲軸",
-  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "需在 Spotify 帳號設定中啟用 Canvas（內容與顯示 → Canvas）。"
+  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "需在 Spotify 帳號設定中啟用 Canvas（內容與顯示 → Canvas）。",
+  "Liked heart color": "喜歡的愛心顏色",
+  "Pink/Red": "粉紅/紅色",
+  "Accent": "強調色",
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "白色與播放和音量圖示一致。未喜歡的歌曲，其愛心仍為輪廓。"
 }

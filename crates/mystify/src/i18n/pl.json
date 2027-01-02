@@ -1688,5 +1688,9 @@
   "“{name}” has stopped. Settings shows why.": "Rozszerzenie „{name}” zostało zatrzymane. Przyczynę znajdziesz w ustawieniach.",
   "← Skip   ↑ Play in full   → Like   Esc Stop": "← Pomiń   ↑ W całości   → Lubię to   Esc Zakończ",
   "Hide scrollbars": "Ukryj paski przewijania",
-  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "Wymaga włączenia funkcji Canvas w ustawieniach konta Spotify (Treść i wyświetlanie → Canvas)."
+  "Requires Canvas to be enabled in your Spotify account settings (Content and display → Canvas).": "Wymaga włączenia funkcji Canvas w ustawieniach konta Spotify (Treść i wyświetlanie → Canvas).",
+  "Liked heart color": "Kolor serca polubionych",
+  "Pink/Red": "Różowy/Czerwony",
+  "Accent": "Akcent",
+  "White matches the playback and volume icons. The heart of a song you have not liked stays an outline.": "Biały pasuje do ikon odtwarzania i głośności. Serce utworu, którego nie polubiłeś, pozostaje konturem."
 }
